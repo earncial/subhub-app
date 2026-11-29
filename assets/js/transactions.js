@@ -1,16 +1,17 @@
 /* ============================================================================
-   SubHub  |  transactions.js   (real API, no demo code)
+   SubHub  |  transactions.js   (real API, paginated backend)
 
    Runs inside the SubHub Android WebView and in a normal browser.
    Native bridges are feature detected: AndroidShare, AndroidDownload,
    AndroidClipboard, AndroidFeedback.
 
-   ONE request loads the transactions. Period, type, status, direction, search,
-   sort, summary, chart and statement are all done here in the page.
-   BACKEND CONTRACT: see TRANSACTIONS_API.md. Short version:
-     GET /transactions                      (all of the user's transactions)
-     GET /transactions/:reference?refresh=1 (only for Check status)
-   Change any endpoint name in the EP block, nothing else needs touching.
+   BACKEND CONTRACT:
+     GET /transactions?page&limit&type&status&from&to   (paginated list)
+     GET /transactions/:requestId                       (full receipt detail)
+   Type, status and date filters are sent to the server. Search and the
+   money in/out filter run in the page over the loaded transactions, and the
+   page keeps loading more pages while a search or money filter is active.
+   The summary card loads the successful transactions of the chosen period.
 ============================================================================ */
 (function () {
 'use strict';
@@ -18,7 +19,7 @@
 /* ============================================================================
    1. CONFIG
 ============================================================================ */
-const API_BASE = 'https://subhub-sandbox.onrender.com/api';            // same value as app.js
+const API_BASE = 'https://api.subhub.ng/api';
 const TOKEN_KEY = 'sh_access_token';
 const REFRESH_KEY = 'sh_refresh_token';
 const LOGIN_URL = '/';
@@ -30,20 +31,27 @@ const EP = {
   list: '/transactions',
   one: ref => '/transactions/' + encodeURIComponent(ref)
 };
-const PAGE = 15;
+const PAGE = 20;                                          // list page size (backend max is 50)
+const SUM_LIMIT = 50, SUM_MAX_PAGES = 20;                 // summary reads up to 1000 successful transactions
+const POLL_MS = 15000, POLL_MAX = 24;                     // auto refresh of a pending receipt
+const BUYABLE = ['data', 'airtime', 'cable', 'electricity', 'exam', 'epin', 'sms'];
 
 /* where "Buy again" sends the user. The dashboard can read these query values. */
-const buyAgainUrl = x => DASH_URL + '?buy=' + encodeURIComponent(x.type) + (x.net ? '&network=' + encodeURIComponent(x.net) : '') + (x.to ? '&to=' + encodeURIComponent(x.to) : '') + (x.plan ? '&plan=' + encodeURIComponent(x.plan) : '');
+const buyAgainUrl = D => DASH_URL + '?buy=' + encodeURIComponent(D.type) +
+  (D.product.network ? '&network=' + encodeURIComponent(D.product.network) : '') +
+  (D.benef && D.benef.value ? '&to=' + encodeURIComponent(D.benef.value) : '') +
+  (D.product.name ? '&plan=' + encodeURIComponent(D.product.name) : '');
 
 /* ============================================================================
    2. HELPERS + OFFLINE ICONS
 ============================================================================ */
 const $ = id => document.getElementById(id);
 const el = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; };
-const wait = ms => new Promise(r => setTimeout(r, ms));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
 const isNum = v => typeof v === 'number' && isFinite(v);
+const cap = s => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
+const p2 = n => String(n).padStart(2, '0');
 const naira = (n, d) => '\u20A6' + num(n).toLocaleString('en-NG', { minimumFractionDigits: d === 0 ? 0 : 2, maximumFractionDigits: d === 0 ? 0 : 2 });
 const DAY = 86400000;
 const store = { raw(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, setRaw(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
@@ -72,6 +80,11 @@ const P = {
   ticket:'<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V8z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
   message:'<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/>',
   wallet:'<path d="M3 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2h-3.2a2.2 2.2 0 0 0 0 4.4H19V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><circle cx="16.4" cy="13.2" r="1" fill="currentColor" stroke="none"/>',
+  swap:'<path d="M7 7h13l-4-4"/><path d="M17 17H4l4 4"/>',
+  gift:'<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M5 12v8h14v-8"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14a6.5 6.5 0 0 1 3 6"/>',
+  key:'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>',
   file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>',
   img:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/>',
   code:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>',
@@ -102,7 +115,7 @@ function toast(title, msg, type, ms) {
   const out = () => { if (t.classList.contains('out')) return; t.classList.add('out'); setTimeout(() => t.remove(), 260); };
   t.addEventListener('click', out); $('toasts').appendChild(t); setTimeout(out, ms);
 }
-let openCtl = null, rcOpen = null;
+let openCtl = null, rcOpen = null, rcPushed = false;
 function sheet(html, onClose) {
   if (openCtl) openCtl.close();
   const ov = el('div', 'ov'), sh = el('div', 'sheet');
@@ -206,108 +219,150 @@ const failMsg = (r, fallback) => r.network ? 'No connection. Check your internet
    5. TRANSACTION MODEL  (backend fields in, page fields out)
 ============================================================================ */
 const TYPES = {
-  data:{ label:'Data', icon:'wifi', tint:'t-blue', c:'#00aaff' },
-  airtime:{ label:'Airtime', icon:'call', tint:'t-green', c:'#00c07a' },
-  cable:{ label:'Cable TV', icon:'tv', tint:'t-purple', c:'#8b5cf6' },
-  electricity:{ label:'Electricity', icon:'bulb', tint:'t-amber', c:'#f59e0b' },
-  exam:{ label:'Exam PIN', icon:'cap', tint:'t-pink', c:'#ff4d8d' },
-  epin:{ label:'Recharge card', icon:'ticket', tint:'t-blue', c:'#4fc4ff' },
-  sms:{ label:'Bulk SMS', icon:'message', tint:'t-green', c:'#35d49b' },
-  funding:{ label:'Wallet funding', icon:'wallet', tint:'t-green', c:'#00c07a' }
+  data:{ icon:'wifi', tint:'t-blue', c:'#00aaff', label:'Data' },
+  airtime:{ icon:'call', tint:'t-green', c:'#00c07a', label:'Airtime' },
+  cable:{ icon:'tv', tint:'t-purple', c:'#8b5cf6', label:'Cable TV' },
+  electricity:{ icon:'bulb', tint:'t-amber', c:'#f59e0b', label:'Electricity' },
+  exam:{ icon:'cap', tint:'t-pink', c:'#ff4d8d', label:'Exam Pin' },
+  epin:{ icon:'ticket', tint:'t-blue', c:'#4fc4ff', label:'E-Pin' },
+  sms:{ icon:'message', tint:'t-green', c:'#35d49b', label:'Bulk SMS' },
+  wallet_fund:{ icon:'wallet', tint:'t-green', c:'#00c07a', label:'Wallet Funding' },
+  wallet_transfer:{ icon:'swap', tint:'t-blue', c:'#4fc4ff', label:'Transfer' },
+  earncial_transfer:{ icon:'swap', tint:'t-purple', c:'#a78bfa', label:'Transfer' },
+  cashback:{ icon:'gift', tint:'t-amber', c:'#fbbf24', label:'Cashback' },
+  refund:{ icon:'undo', tint:'t-green', c:'#34d399', label:'Refund' },
+  referral_bonus:{ icon:'users', tint:'t-pink', c:'#f472b6', label:'Referral Bonus' }
 };
-const OTHER = { label:'Other', icon:'file', tint:'t-gray', c:'#8096b8' };
-const typeOf = x => TYPES[x.type] || OTHER;
-const CHIPS = [['all', 'All', 'all'], ['data', 'Data', 'wifi'], ['airtime', 'Airtime', 'call'], ['cable', 'Cable', 'tv'], ['electricity', 'Electricity', 'bulb'], ['exam', 'Exam', 'cap'], ['epin', 'Recharge cards', 'ticket'], ['sms', 'SMS', 'message'], ['funding', 'Funding', 'wallet']];
-const NET = { mtn:'MTN', airtel:'Airtel', glo:'Glo', '9mobile':'9mobile' };
-const STX = { success:['Successful', 'st-ok'], pending:['Pending', 'st-pending'], failed:['Failed', 'st-failed'] };
-
-function statusOf(s) {
-  s = String(s || '').toLowerCase();
-  if (['success', 'successful', 'completed', 'delivered'].indexOf(s) > -1) return 'success';
-  if (['failed', 'failure', 'error', 'refunded', 'reversed'].indexOf(s) > -1) return 'failed';
-  return 'pending';
-}
-const netKey = n => { const k = String(n || '').toLowerCase().replace(/\s/g, ''); return NET[k] ? k : ''; };
+const OTHER = { icon:'file', tint:'t-gray', c:'#8096b8', label:'Other' };
+const typeMeta = t => TYPES[t] || OTHER;
+const CHIPS = [['all', 'All', 'all'], ['data', 'Data', 'wifi'], ['airtime', 'Airtime', 'call'], ['cable', 'Cable', 'tv'], ['electricity', 'Electricity', 'bulb'], ['exam', 'Exam', 'cap'], ['epin', 'Recharge cards', 'ticket'], ['sms', 'SMS', 'message'], ['wallet_fund', 'Funding', 'wallet'], ['wallet_transfer', 'Transfers', 'swap'], ['earncial_transfer', 'Earncial', 'swap'], ['cashback', 'Cashback', 'gift'], ['refund', 'Refunds', 'undo'], ['referral_bonus', 'Referrals', 'users']];
+const NETKEY = { mtn:'mtn', airtel:'airtel', glo:'glo', '9mobile':'9mobile', etisalat:'9mobile' };
+const STX = { success:['Successful', 'st-ok'], pending:['Pending', 'st-pending'], failed:['Failed', 'st-failed'], reversed:['Reversed', 'st-reversed'] };
+const statusOf = s => STX[s] ? s : 'pending';
+const colorOf = s => ({ success:'#00c07a', pending:'#f59e0b', failed:'#e8334a', reversed:'#8b5cf6' })[s] || '#8096b8';
 const toTs = v => { const t = typeof v === 'number' ? v : Date.parse(v); return isNaN(t) ? 0 : t; };
-function attemptOf(a) { return { provider: a.provider || 'Provider', status: statusOf(a.status), ts: toTs(a.createdAt || a.ts) }; }
 
-function normalize(r) {
-  const nk = netKey(r.network), nn = NET[nk] || '', q = num(r.quantity) || 1, before = r.balanceBefore, after = r.balanceAfter;
+/* list row */
+function item(r) {
+  const st = statusOf(r.status), first = String(r.title || '').trim().split(/\s+/)[0].toLowerCase();
+  const phone = String(r.subtitle || ''), intl = /^0\d{10}$/.test(phone) ? ' 234' + phone.slice(1) : '';
   const x = {
-    id: r.reference, ref: r.reference, type: r.type, ts: toTs(r.createdAt), status: statusOf(r.status), amount: num(r.amount),
-    credit: r.credit === true || r.direction === 'credit' || r.type === 'funding',
-    before: before == null ? null : num(before), after: after == null ? null : num(after),
-    net: nk, netName: nn, to: r.to || '', plan: r.plan || '', attempts: Array.isArray(r.attempts) ? r.attempts.map(attemptOf) : [], rows: []
+    id: r.id || r.reference, ref: r.reference || r.id, type: r.type, category: r.category || typeMeta(r.type).label,
+    title: r.title || 'Transaction', sub: r.subtitle || '', credit: r.direction === 'credit', amount: num(r.amount),
+    amountText: r.amountFormatted || naira(r.amount), status: st, after: r.balanceAfter, hasDelivery: !!r.hasDelivery,
+    ts: toTs(r.createdAt), net: NETKEY[first] || ''
   };
-  if (r.type === 'data') { x.title = (nn + ' ' + (r.plan || '')).trim() || 'Data'; x.who = r.to; x.rows = [['Network', nn], ['Plan', r.plan]]; if (r.validity) x.rows.push(['Validity', r.validity]); x.rows.push(['Phone number', r.to]); }
-  else if (r.type === 'airtime') { x.title = nn + ' airtime \u00B7 ' + naira(r.value, 0); x.who = r.to; x.rows = [['Network', nn], ['Airtime value', naira(r.value, 0)], ['Phone number', r.to]]; if (r.value != null && num(r.value) > x.amount) x.rows.push(['Discount', naira(num(r.value) - x.amount)]); }
-  else if (r.type === 'cable') { x.title = r.package || 'Cable TV'; x.who = 'Smartcard ' + (r.to || ''); x.rows = [['Cable', r.biller], ['Package', r.package], ['Smartcard number', r.to]]; }
-  else if (r.type === 'electricity') { x.title = (r.biller || 'Electricity') + ' prepaid \u00B7 ' + naira(r.amount, 0); x.who = 'Meter ' + (r.to || ''); x.rows = [['Disco', (r.biller || '') + ' (Prepaid)'], ['Meter number', r.to]]; if (r.units != null) x.rows.push(['Units', r.units + ' kWh']); }
-  else if (r.type === 'exam') { x.title = (r.biller || 'Exam') + ' result checker'; x.who = 'Quantity ' + q; x.rows = [['Exam body', r.biller], ['Quantity', String(q)]]; }
-  else if (r.type === 'epin') { x.title = nn + ' recharge \u00B7 ' + q + ' \u00D7 ' + naira(r.value, 0); x.who = q + ' card' + (q > 1 ? 's' : ''); x.rows = [['Network', nn], ['Denomination', naira(r.value, 0)], ['Quantity', String(q)]]; }
-  else if (r.type === 'sms') { x.title = 'Bulk SMS \u00B7 ' + r.units + ' units'; x.who = 'Sender ' + (r.senderId || ''); x.rows = [['Service', 'Bulk SMS'], ['Units', String(r.units)], ['Sender ID', r.senderId]]; }
-  else if (r.type === 'funding') { x.title = 'Wallet funding'; x.who = [r.method, r.bank].filter(Boolean).join(' \u00B7 '); x.rows = [['Method', r.method], ['Bank', r.bank], ['Account', r.account]]; }
-  else { x.title = r.title || r.description || 'Transaction'; x.who = r.to || ''; }
-  x.rows = x.rows.filter(p => p[1] != null && p[1] !== '' && p[1] !== 'undefined');
-  if (r.token) x.token = { label: r.type === 'exam' ? 'Result checker PIN' : 'Meter token', v: String(r.token), serial: r.serial };
-  if (Array.isArray(r.pins) && r.pins.length) x.pins = r.pins.map(String);
-  if (x.status === 'failed') x.failNote = 'We could not complete this purchase. Your money was returned to your wallet.';
-  if (x.status === 'pending') x.pendNote = 'This is taking a little longer. It usually completes within a few minutes.';
-  const phone = String(r.to || ''), intl = /^0\d{10}$/.test(phone) ? ' 234' + phone.slice(1) : '';
-  x.hay = [x.title, x.who, x.ref, x.to + intl, x.netName, x.plan, typeOf(x).label, STX[x.status][0], r.token, r.serial, (r.pins || []).join(' '), x.rows.map(p => p[1]).join(' '), x.amount].join(' ').toLowerCase();
+  x.hay = [x.title, x.sub + intl, x.ref, x.category, STX[st][0], x.amount, x.amountText, r.dateFormatted].join(' ').toLowerCase();
   return x;
 }
 
+/* full receipt */
+function detailOf(d) {
+  const st = statusOf(d.status), dt = d.dates || {}, bal = d.balance || {};
+  return {
+    id: d.id || d.reference, ref: d.reference || d.id, type: d.type, category: d.category || typeMeta(d.type).label,
+    title: d.title || 'Transaction', desc: d.description || d.title || 'Transaction', message: d.message || '',
+    status: st, credit: d.direction === 'credit', amount: num(d.amount), amountText: d.amountFormatted || naira(d.amount),
+    discount: num(d.discount), cashback: num(d.cashback),
+    before: bal.before == null ? null : num(bal.before), after: bal.after == null ? null : num(bal.after),
+    benef: d.beneficiary || null, product: d.product || {}, channel: d.channel || '',
+    ts: toTs(dt.createdAt), createdText: dt.createdAtFormatted || '', doneTs: toTs(dt.completedAt), doneText: dt.completedAtFormatted || '',
+    refund: d.refund || null, delivery: d.delivery || null,
+    ussd: Array.isArray(d.ussd) ? d.ussd : [], attempts: Array.isArray(d.attempts) ? d.attempts : []
+  };
+}
+
 /* ============================================================================
-   6. LOADING (one request, then filter and search in the page)
+   6. STATE, FILTERS, LOADING
 ============================================================================ */
-const F = { period:'month', type:'all', status:'all', dir:'all', sort:'new', q:'' };
-let all = [], shown = PAGE, loading = true, failed = null;
-const cache = new Map();
-const activeFilters = () => (F.status !== 'all') + (F.dir !== 'all') + (F.sort !== 'new');
+const F = { period:'month', type:'all', status:'all', dir:'all', q:'', from:'', to:'' };
+let items = [], page = 0, pages = 1, total = 0, loading = false, failed = null, moreFailed = false, reqId = 0, drawn = 0;
+let sum = null, sumReq = 0;
+const details = new Map();
 
-async function fetchAll() {
-  const r = await api(EP.list);
-  if (!r.ok || !r.data.success) throw new Error(failMsg(r, 'Could not load your transactions.'));
-  const list = (r.data.transactions || []).map(normalize).sort((a, b) => b.ts - a.ts);
-  list.forEach(x => cache.set(x.id, x));
-  return list;
-}
-async function fetchOne(ref, refresh) {
-  const r = await api(EP.one(ref) + (refresh ? '?refresh=1' : ''));
-  if (!r.ok || !r.data.success || !r.data.transaction) throw new Error(failMsg(r, 'Could not load this transaction.'));
-  const x = normalize(r.data.transaction); cache.set(x.id, x); return x;
-}
-
-function periodRange(p) {
+const ymd = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+const parseLocal = (s, end) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return null; return end ? new Date(+m[1], +m[2] - 1, +m[3], 12, 0, 0) : new Date(+m[1], +m[2] - 1, +m[3]); };
+function bounds() {
   const n = new Date(), y = n.getFullYear(), m = n.getMonth();
-  if (p === 'month') return [new Date(y, m, 1).getTime(), Infinity];
-  if (p === 'last') return [new Date(y, m - 1, 1).getTime(), new Date(y, m, 1).getTime()];
-  if (p === 'd90') return [Date.now() - 90 * DAY, Infinity];
-  return [0, Infinity];
+  if (F.period === 'month') return [new Date(y, m, 1), null];
+  if (F.period === 'last') return [new Date(y, m - 1, 1), new Date(y, m, 0, 12, 0, 0)];
+  if (F.period === 'd90') return [new Date(Date.now() - 90 * DAY), null];
+  if (F.period === 'custom') return [parseLocal(F.from, false), parseLocal(F.to, true)];
+  return [null, null];
 }
-const inPeriod = () => { const r = periodRange(F.period); return all.filter(x => x.ts >= r[0] && x.ts < r[1]); };
-function filtered() {
+const periodLabel = () => ({ month:'this month', last:'last month', d90:'the last 90 days', all:'all time', custom:'the selected dates' })[F.period];
+const serverKey = () => [F.type, F.status, F.period, F.from, F.to].join('|');
+const periodKey = () => [F.period, F.from, F.to].join('|');
+const activeFilters = () => (F.status !== 'all') + (F.dir !== 'all') + (F.period === 'custom');
+
+function query(p, limit, o) {
+  o = o || {};
+  const b = bounds(), q = new URLSearchParams({ page:p, limit:limit });
+  const type = o.type || F.type, status = o.status || F.status;
+  if (type !== 'all') q.set('type', type);
+  if (status !== 'all') q.set('status', status);
+  if (b[0]) q.set('from', b[0].toISOString());
+  if (b[1]) q.set('to', b[1].toISOString());
+  return q.toString();
+}
+async function fetchPages(qs, maxPages) {
+  let p = 1, pg = 1, out = [], capped = false;
+  while (p <= pg) {
+    if (p > maxPages) { capped = true; break; }
+    const r = await api(EP.list + '?' + qs(p));
+    if (!r.ok || !r.data.success) throw new Error(failMsg(r, 'Could not load your transactions.'));
+    pg = num(r.data.pages); out = out.concat((r.data.transactions || []).map(item)); p++;
+  }
+  return { list: out, capped };
+}
+async function fetchOne(ref) {
+  const r = await api(EP.one(ref));
+  if (!r.ok || !r.data.success || !r.data.transaction) throw new Error(failMsg(r, 'Could not load this transaction.'));
+  const D = detailOf(r.data.transaction); details.set(D.id, D); return D;
+}
+
+function resetList() {
+  reqId++; loading = false; items = []; page = 0; pages = 1; total = 0; failed = null; moreFailed = false; drawn = 0;
+  loadPage();
+}
+async function loadPage() {
+  if (loading || failed || moreFailed || page >= pages) return;
+  loading = true; const my = ++reqId;
+  if (!items.length) renderList();
+  const r = await api(EP.list + '?' + query(page + 1, PAGE));
+  if (my !== reqId) return;
+  loading = false;
+  if (!r.ok || !r.data.success) {
+    const m = failMsg(r, 'Could not load your transactions.');
+    if (!items.length) failed = m; else { moreFailed = true; toast('Could not load more', m, 'error'); }
+    renderList(); return;
+  }
+  const seen = new Set(items.map(x => x.id));
+  (r.data.transactions || []).map(item).forEach(x => { if (!seen.has(x.id)) items.push(x); });
+  page = num(r.data.page) || page + 1; pages = num(r.data.pages); total = num(r.data.total);
+  renderList(); renderTools(); checkMore();
+}
+function checkMore() { if (!rcOpen && $('sentinel').getBoundingClientRect().top < window.innerHeight + 400) loadPage(); }
+new IntersectionObserver(es => { if (es[0].isIntersecting && !rcOpen) loadPage(); }, { rootMargin: '400px' }).observe($('sentinel'));
+
+async function loadSummary() {
+  const my = ++sumReq; sum = null; renderSummary();
+  try {
+    const r = await fetchPages(p => query(p, SUM_LIMIT, { type:'all', status:'success' }), SUM_MAX_PAGES);
+    if (my !== sumReq) return; sum = r;
+  } catch (e) { if (my !== sumReq) return; sum = { error:true }; }
+  renderSummary();
+}
+
+function view() {
   const words = F.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const l = inPeriod().filter(x =>
-    (F.type === 'all' || x.type === F.type) && (F.status === 'all' || x.status === F.status) &&
-    (F.dir === 'all' || (F.dir === 'in') === x.credit) &&
-    words.every(w => x.hay.indexOf(w) > -1));
-  if (F.sort === 'old') l.sort((a, b) => a.ts - b.ts); else if (F.sort === 'high') l.sort((a, b) => b.amount - a.amount);
-  return l;
+  return items.filter(x => (F.dir === 'all' || (F.dir === 'in') === x.credit) && words.every(w => x.hay.indexOf(w) > -1));
 }
-async function load() {
-  loading = true; failed = null; renderList();
-  try { all = await fetchAll(); } catch (e) { failed = e.message; all = []; }
-  loading = false; shown = PAGE; renderSummary(); renderList(); renderTools(); checkMore();
+function afterChange(sk, pk) {
+  renderPeriod(); renderChips(); renderTools();
+  if (periodKey() !== pk) loadSummary();
+  if (serverKey() !== sk) resetList(); else { drawn = 0; renderList(); checkMore(); }
 }
-function refilter(withSummary) { shown = PAGE; if (withSummary) renderSummary(); renderList(); renderTools(); checkMore(); }
-function loadMore() {
-  if (loading || failed || filtered().length <= shown) return;
-  const prev = shown; shown += PAGE; renderList(prev); checkMore();
-}
-function checkMore() { if ($('sentinel').getBoundingClientRect().top < window.innerHeight + 400) loadMore(); }
-new IntersectionObserver(es => { if (es[0].isIntersecting) loadMore(); }, { rootMargin: '400px' }).observe($('sentinel'));
 
 /* ============================================================================
    7. RENDER: PERIOD, CHIPS, SUMMARY, LIST
@@ -319,10 +374,13 @@ function dayLabel(ts) {
   return d.toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
 }
 const timeOf = ts => new Date(ts).toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' });
-const dateTime = ts => new Date(ts).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) + ', ' + timeOf(ts);
+const fullDate = ts => new Date(ts).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }) + ', ' + timeOf(ts);
+const stamp = ts => { if (!ts) return ''; const d = new Date(ts); return p2(d.getDate()) + '-' + p2(d.getMonth() + 1) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+const spaced = v => /^\d+$/.test(v) ? v.replace(/(\d{4})(?=\d)/g, '$1 ') : v;
 
 function renderPeriod() {
   const P2 = [['month', 'This month'], ['last', 'Last month'], ['d90', '90 days'], ['all', 'All time']];
+  if (F.period === 'custom') P2.push(['custom', 'Custom']);
   $('period').innerHTML = P2.map(p => '<button role="tab" data-p="' + p[0] + '" class="' + (F.period === p[0] ? 'on' : '') + '" aria-selected="' + (F.period === p[0]) + '">' + p[1] + '</button>').join('');
 }
 function renderChips() {
@@ -333,100 +391,117 @@ function renderTools() {
   $('qClear').hidden = !$('q').value;
 }
 function countUp(node, to, fmt) { const t0 = performance.now(); (function step(t) { const p = Math.min(1, (t - t0) / 800), e = 1 - Math.pow(1 - p, 3); node.textContent = fmt(to * e); if (p < 1) requestAnimationFrame(step); })(t0); }
+
 function renderSummary() {
-  const l = inPeriod(), ok = l.filter(x => !x.credit && x.status !== 'failed' && x.status !== 'pending');
-  const spent = ok.reduce((s, x) => s + x.amount, 0), funded = l.filter(x => x.credit && x.status === 'success').reduce((s, x) => s + x.amount, 0);
-  /* spending bars */
-  const r = periodRange(F.period), end = Math.min(r[1], Date.now() + 1), start = r[0] === 0 ? (l.length ? Math.min.apply(null, l.map(x => x.ts)) : end - DAY) : r[0];
-  const n = F.period === 'month' || F.period === 'last' ? Math.max(1, Math.round((end - start) / DAY)) : F.period === 'd90' ? 13 : Math.max(3, Math.ceil((end - start) / (30 * DAY)));
+  const box = $('sum');
+  if (!sum) {
+    box.innerHTML = '<div class="sk" style="height:16px;width:90px"></div><div class="sk" style="height:38px;width:190px;margin-top:12px"></div><div class="sk" style="height:56px;margin-top:14px"></div><div class="sk" style="height:64px;margin-top:16px"></div>';
+    return;
+  }
+  if (sum.error) {
+    box.innerHTML = '<small>Summary unavailable</small><div class="chart-tip" style="margin-top:8px">We could not load your summary.</div><button class="btn btn-ghost sm" id="sumRetry" style="margin-top:12px">Try again</button>';
+    return;
+  }
+  const l = sum.list, out = l.filter(x => !x.credit), inn = l.filter(x => x.credit), add = a => a.reduce((s, x) => s + x.amount, 0);
+  const spent = add(out), funded = add(inn);
+  /* money out bars */
+  const b0 = bounds(), end = b0[1] ? new Date(b0[1].getFullYear(), b0[1].getMonth(), b0[1].getDate() + 1).getTime() - 1 : Date.now() + 1;
+  const start = b0[0] ? b0[0].getTime() : (l.length ? Math.min.apply(null, l.map(x => x.ts)) : end - DAY);
+  const span = Math.max(1, Math.round((end - start) / DAY));
+  const n = F.period === 'd90' ? 13 : F.period === 'all' ? Math.max(3, Math.min(24, Math.ceil(span / 30))) : span <= 31 ? span : Math.min(26, Math.ceil(span / 7));
   const step = (end - start) / n, b = new Array(n).fill(0);
-  ok.forEach(x => { b[Math.min(n - 1, Math.max(0, Math.floor((x.ts - start) / step)))] += x.amount; });
+  out.forEach(x => { b[Math.min(n - 1, Math.max(0, Math.floor((x.ts - start) / step)))] += x.amount; });
   const mx = Math.max.apply(null, b.concat([1]));
-  /* spending by service */
-  const by = {}; ok.forEach(x => { by[x.type] = (by[x.type] || 0) + x.amount; });
+  /* money out by service */
+  const by = {}; out.forEach(x => { by[x.type] = (by[x.type] || 0) + x.amount; });
   const cats = Object.keys(by).sort((a, c) => by[c] - by[a]);
-  const col = k => (TYPES[k] || OTHER).c, lab = k => (TYPES[k] || OTHER).label;
-  $('sum').innerHTML = '<small>Total spent</small><div class="big" id="sSpent">' + naira(0) + '</div>' +
-    '<div class="two"><div class="pill2"><small>Wallet funded</small><b id="sFund">' + naira(0) + '</b></div><div class="pill2"><small>Transactions</small><b id="sCnt">0</b></div></div>' +
-    '<div class="chart" id="chart">' + b.map((v, i) => '<i class="bar" data-i="' + i + '" data-v="' + v + '" style="height:3px"></i>').join('') + '</div><div class="chart-tip" id="tip">Tap a bar to see that day</div>' +
-    '<div class="cat">' + cats.map(k => '<i style="background:' + col(k) + ';width:0" data-w="' + (by[k] / (spent || 1) * 100).toFixed(1) + '"></i>').join('') + '</div>' +
-    '<div class="legend">' + cats.slice(0, 4).map(k => '<span style="--c:' + col(k) + '">' + esc(lab(k)) + ' ' + Math.round(by[k] / (spent || 1) * 100) + '%</span>').join('') + '</div>';
+  box.innerHTML = '<small>Money out</small><div class="big" id="sSpent">' + naira(0) + '</div>' +
+    '<div class="two"><div class="pill2"><small>Money in</small><b id="sFund">' + naira(0) + '</b></div><div class="pill2"><small>Successful transactions</small><b id="sCnt">0</b></div></div>' +
+    '<div class="chart" id="chart">' + b.map((v, i) => '<i class="bar" data-i="' + i + '" data-v="' + v + '" style="height:3px"></i>').join('') + '</div><div class="chart-tip" id="tip">Tap a bar to see that period</div>' +
+    '<div class="cat">' + cats.map(k => '<i style="background:' + typeMeta(k).c + ';width:0" data-w="' + (by[k] / (spent || 1) * 100).toFixed(1) + '"></i>').join('') + '</div>' +
+    '<div class="legend">' + cats.slice(0, 4).map(k => '<span style="--c:' + typeMeta(k).c + '">' + esc(typeMeta(k).label) + ' ' + Math.round(by[k] / (spent || 1) * 100) + '%</span>').join('') + '</div>' +
+    (sum.capped ? '<div class="sumnote">Based on your latest ' + l.length.toLocaleString('en-US') + ' successful transactions.</div>' : '');
   countUp($('sSpent'), spent, v => naira(v)); countUp($('sFund'), funded, v => naira(v)); countUp($('sCnt'), l.length, v => String(Math.round(v)));
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    $('chart').querySelectorAll('.bar').forEach(e => { e.style.height = Math.max(3, (+e.dataset.v / mx) * 64) + 'px'; });
-    $('sum').querySelectorAll('.cat i').forEach(e => { e.style.width = e.dataset.w + '%'; });
+    const ch = $('chart'); if (!ch) return;
+    ch.querySelectorAll('.bar').forEach(e => { e.style.height = Math.max(3, (+e.dataset.v / mx) * 64) + 'px'; });
+    box.querySelectorAll('.cat i').forEach(e => { e.style.width = e.dataset.w + '%'; });
   }));
   $('chart').addEventListener('click', ev => {
     const bar = ev.target.closest('.bar'); if (!bar) return;
     $('chart').querySelectorAll('.bar').forEach(x => x.classList.remove('on')); bar.classList.add('on');
     const i = +bar.dataset.i, a = new Date(start + i * step), c2 = new Date(start + (i + 1) * step - 1), fd = d => d.toLocaleDateString('en-GB', { day:'numeric', month:'short' });
-    $('tip').textContent = ((F.period === 'month' || F.period === 'last') ? fd(a) : fd(a) + ' to ' + fd(c2)) + ': ' + naira(+bar.dataset.v);
+    $('tip').textContent = (span <= 31 && F.period !== 'd90' ? fd(a) : fd(a) + ' to ' + fd(c2)) + ': ' + naira(+bar.dataset.v);
   });
 }
 
-function txHtml(x, delay, flat) {
-  const T = typeOf(x), s = STX[x.status];
-  return '<button class="tx rise" style="--d:' + delay + 'ms" data-id="' + esc(x.id) + '"><span class="ico ' + T.tint + '">' + ico(T.icon) + (x.net ? '<i class="net n-' + x.net + '">' + (x.net === '9mobile' ? '9' : x.netName[0]) + '</i>' : '') + '</span>' +
-    '<span class="tx-main"><b>' + esc(x.title) + '</b><small>' + esc(x.who || T.label) + ' \u00B7 ' + (flat ? dateTime(x.ts) : timeOf(x.ts)) + '</small></span>' +
-    '<span class="tx-end"><span class="amt ' + (x.credit ? 'in' : '') + '">' + (x.credit ? '+' : '-') + naira(x.amount) + '</span><span class="st ' + s[1] + '">' + s[0] + '</span></span></button>';
+function txHtml(x, i, prev) {
+  const T = typeMeta(x.type), s = STX[x.status], anim = i >= prev;
+  const attr = anim ? ' rise" style="--d:' + Math.min(i - prev, 10) * 30 + 'ms' : '';
+  return '<button class="tx' + attr + '" data-id="' + esc(x.id) + '"><span class="ico ' + T.tint + '">' + ico(T.icon) + (x.net ? '<i class="net n-' + x.net + '">' + (x.net === '9mobile' ? '9' : x.net[0].toUpperCase()) + '</i>' : '') + '</span>' +
+    '<span class="tx-main"><b>' + esc(x.title) + '</b><small>' + (x.hasDelivery ? '<span class="kico">' + ico('key') + '</span>' : '') + esc(x.sub || x.category) + ' \u00B7 ' + timeOf(x.ts) + '</small></span>' +
+    '<span class="tx-end"><span class="amt ' + (x.credit ? 'in' : '') + '">' + (x.credit ? '+' : '-') + esc(x.amountText) + '</span><span class="st ' + s[1] + '">' + s[0] + '</span></span></button>';
 }
-function renderList(prev) {
+function renderList() {
   const L = $('list');
-  if (loading) { L.innerHTML = [0, 1, 2, 3, 4, 5].map(i => '<div class="sk" style="height:68px;margin-top:10px;animation-delay:' + i * 80 + 'ms"></div>').join(''); return; }
+  if (loading && !items.length) { L.innerHTML = [0, 1, 2, 3, 4, 5].map(i => '<div class="sk" style="height:68px;margin-top:10px;animation-delay:' + i * 80 + 'ms"></div>').join(''); return; }
   if (failed) { L.innerHTML = '<div class="card empty"><div class="ill" style="background:rgba(232,51,74,.1);color:var(--error)">' + ico('warn') + '</div><h3>Could not load</h3><p>' + esc(failed) + '</p><button class="btn btn-primary sm" id="retry">Try again</button></div>'; feedback('error'); return; }
-  const l = filtered();
-  if (!l.length) {
+  const v = view(), foot = moreFailed ? '<div class="more"><button class="btn btn-ghost sm" id="moreRetry">Tap to retry</button></div>' : page < pages ? '<div class="more"><i class="mini-spin"></i>' + (F.q || F.dir !== 'all' ? 'Searching your transactions...' : 'Loading more...') + '</div>' : '<div class="more">You are all caught up</div>';
+  if (!v.length) {
+    if (page < pages) { L.innerHTML = foot; return; }
     const act = F.q || F.type !== 'all' || activeFilters();
     L.innerHTML = '<div class="card empty rise"><div class="ill">' + ico('inbox') + '</div><h3>' + (act ? 'No matching transactions' : 'No transactions yet') + '</h3><p>' + (act ? 'Try a different search or clear your filters.' : 'When you buy data, airtime or fund your wallet, it will show up here.') + '</p>' + (act ? '<button class="btn btn-primary sm" id="clearF">Clear filters</button>' : '') + '</div>';
     return;
   }
-  const part = l.slice(0, shown), delay = i => (prev !== undefined && i < prev) ? 0 : Math.min(i - (prev || 0), 12) * 35;
-  let html;
-  if (F.sort === 'high') {
-    html = '<section class="grp flat"><div class="card">' + part.map((x, i) => txHtml(x, delay(i), true)).join('') + '</div></section>';
-  } else {
-    const groups = [];
-    part.forEach((x, i) => { const k = dayLabel(x.ts), g = groups[groups.length - 1]; if (g && g.k === k) g.items.push([x, i]); else groups.push({ k, items:[[x, i]] }); });
-    html = groups.map(g => {
-      const tot = g.items.reduce((s, p) => s + (p[0].credit || p[0].status === 'failed' ? 0 : p[0].amount), 0);
-      return '<section class="grp"><h3 class="dh">' + esc(g.k) + (tot ? '<em>' + naira(tot, 0) + ' spent</em>' : '') + '</h3><div class="card">' + g.items.map(p => txHtml(p[0], delay(p[1]), false)).join('') + '</div></section>';
-    }).join('');
-  }
-  L.innerHTML = html + (l.length > shown ? '<div class="more"><i class="mini-spin"></i>Loading more...</div>' : '<div class="more">You are all caught up</div>');
-  L.querySelectorAll('.tx.rise').forEach(e => { if (e.style.getPropertyValue('--d') === '0ms') { e.style.opacity = 1; e.style.animation = 'none'; } });
+  const prev = drawn, groups = [];
+  v.forEach((x, i) => { const k = dayLabel(x.ts), g = groups[groups.length - 1]; if (g && g.k === k) g.items.push([x, i]); else groups.push({ k, items:[[x, i]] }); });
+  L.innerHTML = groups.map(g => {
+    const tot = g.items.reduce((s, p) => s + (p[0].credit || p[0].status !== 'success' ? 0 : p[0].amount), 0);
+    return '<section class="grp"><h3 class="dh">' + esc(g.k) + (tot ? '<em>' + naira(tot, 0) + ' spent</em>' : '') + '</h3><div class="card">' + g.items.map(p => txHtml(p[0], p[1], prev)).join('') + '</div></section>';
+  }).join('') + foot;
+  drawn = v.length;
 }
 
 /* ============================================================================
    8. RECEIPT (full screen + picture to share or download)
 ============================================================================ */
-function rowsOf(x) {
-  const T = typeOf(x), r = [['Reference', x.ref, 'copy'], ['Date', new Date(x.ts).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' }) + ', ' + timeOf(x.ts)], ['Service', T.label]].concat(x.rows);
-  r.push(['Payment method', x.credit ? 'Bank transfer' : 'Wallet']);
-  if (x.status === 'failed') r.push(['Refund', 'Returned to wallet']);
-  else { if (isNum(x.before)) r.push(['Balance before', naira(x.before)]); if (isNum(x.after)) r.push(['Balance after', naira(x.after)]); }
-  return r;
+function rowsOf(D) {
+  const r = [['Reference', D.ref, 'copy'], ['Service', D.category]];
+  if (D.createdText) r.push(['Date', D.createdText]);
+  if (D.doneText && D.status !== 'pending') r.push(['Completed', D.doneText]);
+  const b = D.benef, p = D.product;
+  if (b && b.value) r.push([b.label, b.value, b.account ? '' : 'copy']);
+  if (b && b.bank) r.push(['Bank', b.bank]);
+  if (b && b.account) r.push(['Account number', b.account, 'copy']);
+  if (p.network) r.push(['Network', p.network]);
+  if (p.name) r.push(['Product', p.name]);
+  if (p.planType) r.push(['Plan type', p.planType]);
+  if (p.quantity) r.push(['Quantity', String(p.quantity)]);
+  r.push(['Amount', D.amountText]);
+  if (D.discount > 0) r.push(['Discount', naira(D.discount)]);
+  if (D.cashback > 0) r.push(['Cashback', naira(D.cashback)]);
+  if (D.channel) r.push(['Channel', cap(D.channel)]);
+  if (isNum(D.before)) r.push(['Balance before', naira(D.before)]);
+  if (isNum(D.after)) r.push(['Balance after', naira(D.after)]);
+  if (D.refund) { r.push(['Refunded', D.refund.amountFormatted || naira(D.refund.amount)]); if (D.refund.at) r.push(['Refund date', fullDate(toTs(D.refund.at))]); }
+  return r.filter(x => x[1] != null && x[1] !== '');
 }
-const LOGO = '<svg viewBox="0 0 48 48"><defs><linearGradient id="lgS" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00aaff"/><stop offset="1" stop-color="#0059b8"/></linearGradient></defs><rect width="48" height="48" rx="14" fill="url(#lgS)"/><path d="M30 17.5c-1.4-1.6-3.6-2.5-6-2.5-3.4 0-6 1.8-6 4.6 0 6.6 12.5 3.4 12.5 9.6 0 2.7-2.7 4.3-6.4 4.3-2.6 0-5-.9-6.6-2.7" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>';
-let logoImg = null;
-(function () { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { logoImg = im; }; im.src = LOGO_URL; })();
-const SPATH = 'M30 17.5c-1.4-1.6-3.6-2.5-6-2.5-3.4 0-6 1.8-6 4.6 0 6.6 12.5 3.4 12.5 9.6 0 2.7-2.7 4.3-6.4 4.3-2.6 0-5-.9-6.6-2.7';
-const spaced = v => /^\d+$/.test(v) ? v.replace(/(\d{4})(?=\d)/g, '$1 ') : v;
-const stamp = n => { if (!n) return ''; const d = new Date(n), p = v => String(v).padStart(2, '0'); return p(d.getDate()) + '-' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); };
-
-function stepsOf(x) {
-  const a = x.credit ? ['Transfer received', 'Verifying', 'Wallet credited'] : ['Order placed', 'Processing', 'Delivered'], t = x.ts;
-  const lastT = x.attempts.length && x.attempts[x.attempts.length - 1].ts ? x.attempts[x.attempts.length - 1].ts : t + 30000;
-  const s = [{ l:a[0], t:stamp(t), s:'done' }, { l:a[1], t:stamp(t + 1000), s:'done' }];
-  if (x.status === 'pending') s.push({ l:'Delivering', t:'Please wait', s:'pending' });
-  else if (x.status === 'failed') s.push({ l:'Failed', t:stamp(lastT), s:'failed' });
-  else s.push({ l:a[2], t:stamp(lastT), s:'done' });
-  return s;
-}
-function vaultItems(x) {
-  if (x.status !== 'success') return [];
-  if (x.pins) return x.pins.map((p, i) => ({ k:'PIN ' + (i + 1), v:p }));
-  if (x.token) { const a = [{ k:x.token.label, v:x.token.v }]; if (x.token.serial) a.push({ k:'Serial', v:String(x.token.serial) }); return a; }
+function vaultItems(D) {
+  const v = D.delivery; if (D.status !== 'success' || !v) return [];
+  if (D.type === 'epin') return (v.cards || []).map((c, i) => ({ k:'Card ' + (i + 1), v:c.pin, f:c.pinFormatted || c.pin, serial:c.serial, dial:c.dial }));
+  if (D.type === 'exam') return (v.pins || []).map((c, i) => ({ k:'PIN ' + (i + 1), v:c.pin, f:spaced(c.pin), serial:c.serial }));
+  if (D.type === 'electricity' && v.token) return [{ k:'Token', v:v.token, f:v.tokenFormatted || v.token }];
   return [];
+}
+function stepsOf(D) {
+  const a = D.credit ? ['Request received', 'Verifying', 'Wallet credited'] : ['Order placed', 'Processing', 'Delivered'];
+  const t2 = D.attempts.length && D.attempts[0].at ? toTs(D.attempts[0].at) : D.ts;
+  const s = [{ l:a[0], t:stamp(D.ts), s:'done' }, { l:a[1], t:stamp(t2), s:'done' }];
+  if (D.status === 'pending') s.push({ l:'Delivering', t:'Please wait', s:'pending' });
+  else if (D.status === 'failed') s.push({ l:'Failed', t:stamp(D.doneTs || D.ts), s:'failed' });
+  else if (D.status === 'reversed') s.push({ l:'Reversed', t:stamp(D.doneTs || D.ts), s:'reversed' });
+  else s.push({ l:a[2], t:stamp(D.doneTs || D.ts), s:'done' });
+  return s;
 }
 
 /* ---- download as ---- */
@@ -436,78 +511,132 @@ function dlSheet(title, lead, opts) {
   const c = sheet('<h3>' + title + '</h3><p class="lead">' + lead + '</p>' + opts.map((o, i) => '<button type="button" class="dl-o" data-i="' + i + '"><span class="ico ' + o.tint + '">' + ico(o.icon) + '</span><span class="tx-main"><b>' + o.name + '</b><small>' + o.desc + '</small></span>' + ico('chev') + '</button>').join(''));
   c.sh.addEventListener('click', e => { const b = e.target.closest('.dl-o'); if (!b) return; const o = opts[+b.dataset.i]; c.close(); o.run(); });
 }
-function itemsOpts(x) {
-  const it = vaultItems(x), n = 'subhub-' + (x.pins ? 'pins-' : 'token-') + x.ref, iso = new Date(x.ts).toISOString();
+function itemsOpts(D) {
+  const it = vaultItems(D), n = 'subhub-' + (D.type === 'electricity' ? 'token-' : 'pins-') + D.ref, iso = new Date(D.ts).toISOString();
+  const sr = i => i.serial ? i.serial : '';
   return [
-    { icon:'sheet', tint:'t-green', name:'CSV', desc:'For Excel or Google Sheets', run:() => saveText(n + '.csv', csvOf([['Label', 'Value', 'Reference', 'Service', 'Date']].concat(it.map(i => [i.k, i.v, x.ref, x.title, iso]))), 'text/csv') },
-    { icon:'sheet', tint:'t-blue', name:'Excel (.xls)', desc:'Opens directly in Excel', run:() => saveText(n + '.xls', '<html><meta charset="utf-8"><table border="1"><tr><th>Label</th><th>Value</th><th>Reference</th></tr>' + it.map(i => '<tr><td>' + esc(i.k) + '</td><td style="mso-number-format:\'\\@\'">' + esc(i.v) + '</td><td>' + esc(x.ref) + '</td></tr>').join('') + '</table></html>', 'application/vnd.ms-excel') },
-    { icon:'code', tint:'t-amber', name:'JSON', desc:'For developers and apps', run:() => saveText(n + '.json', JSON.stringify({ reference:x.ref, service:typeOf(x).label, title:x.title, date:iso, items:it.map(i => ({ label:i.k, value:i.v })) }, null, 2), 'application/json') },
-    { icon:'file', tint:'t-gray', name:'Text (.txt)', desc:'Plain text, opens anywhere', run:() => saveText(n + '.txt', 'SubHub \u00B7 ' + x.title + '\nReference: ' + x.ref + '\n\n' + it.map(i => i.k + ': ' + i.v).join('\n') + '\n', 'text/plain') }
+    { icon:'sheet', tint:'t-green', name:'CSV', desc:'For Excel or Google Sheets', run:() => saveText(n + '.csv', csvOf([['Label', 'Value', 'Serial', 'Reference', 'Service', 'Date']].concat(it.map(i => [i.k, i.v, sr(i), D.ref, D.title, iso]))), 'text/csv') },
+    { icon:'sheet', tint:'t-blue', name:'Excel (.xls)', desc:'Opens directly in Excel', run:() => saveText(n + '.xls', '<html><meta charset="utf-8"><table border="1"><tr><th>Label</th><th>Value</th><th>Serial</th><th>Reference</th></tr>' + it.map(i => '<tr><td>' + esc(i.k) + '</td><td style="mso-number-format:\'\\@\'">' + esc(i.v) + '</td><td style="mso-number-format:\'\\@\'">' + esc(sr(i)) + '</td><td>' + esc(D.ref) + '</td></tr>').join('') + '</table></html>', 'application/vnd.ms-excel') },
+    { icon:'code', tint:'t-amber', name:'JSON', desc:'For developers and apps', run:() => saveText(n + '.json', JSON.stringify({ reference:D.ref, service:D.category, title:D.title, date:iso, items:it.map(i => ({ label:i.k, value:i.v, serial:sr(i) })) }, null, 2), 'application/json') },
+    { icon:'file', tint:'t-gray', name:'Text (.txt)', desc:'Plain text, opens anywhere', run:() => saveText(n + '.txt', 'SubHub \u00B7 ' + D.title + '\nReference: ' + D.ref + '\n\n' + it.map(i => i.k + ': ' + i.v + (i.serial ? ' (Serial ' + i.serial + ')' : '')).join('\n') + '\n', 'text/plain') }
   ];
 }
-function receiptOpts(x) {
-  const n = 'subhub-receipt-' + x.ref, rows = rowsOf(x), iso = new Date(x.ts).toISOString();
+function receiptOpts(D) {
+  const n = 'subhub-receipt-' + D.ref, rows = rowsOf(D), iso = new Date(D.ts).toISOString();
   return [
-    { icon:'img', tint:'t-blue', name:'Image (PNG)', desc:'Best for sharing on WhatsApp', run:() => downloadReceipt(x) },
-    { icon:'file', tint:'t-red', name:'PDF', desc:'Good for printing or email', run:async () => { await canvasReady(); const c = receiptCanvas(x), b64 = pdfFromJpg(c.toDataURL('image/jpeg', .95).split(',')[1], c.width, c.height); downloadFile('data:application/pdf;base64,' + b64, n + '.pdf', b64, 'application/pdf'); } },
+    { icon:'img', tint:'t-blue', name:'Image (PNG)', desc:'Best for sharing on WhatsApp', run:() => downloadReceipt(D) },
+    { icon:'file', tint:'t-red', name:'PDF', desc:'Good for printing or email', run:async () => { await canvasReady(); const c = receiptCanvas(D), b64 = pdfFromJpg(c.toDataURL('image/jpeg', .95).split(',')[1], c.width, c.height); downloadFile('data:application/pdf;base64,' + b64, n + '.pdf', b64, 'application/pdf'); } },
     { icon:'sheet', tint:'t-green', name:'CSV', desc:'For Excel or Google Sheets', run:() => saveText(n + '.csv', csvOf([rows.map(r => r[0]), rows.map(r => r[1])]), 'text/csv') },
-    { icon:'code', tint:'t-amber', name:'JSON', desc:'For developers and apps', run:() => saveText(n + '.json', JSON.stringify({ reference:x.ref, date:iso, service:typeOf(x).label, description:x.title, amount:x.amount, currency:'NGN', direction:x.credit ? 'credit' : 'debit', status:x.status, details:Object.fromEntries(rows.map(r => [r[0], r[1]])), items:vaultItems(x).map(i => ({ label:i.k, value:i.v })) }, null, 2), 'application/json') },
-    { icon:'file', tint:'t-gray', name:'Text (.txt)', desc:'Plain text, opens anywhere', run:() => saveText(n + '.txt', 'SubHub receipt\n' + x.title + ' \u00B7 ' + naira(x.amount) + ' \u00B7 ' + STX[x.status][0] + '\n\n' + rows.map(r => r[0] + ': ' + r[1]).join('\n') + '\n', 'text/plain') }
+    { icon:'code', tint:'t-amber', name:'JSON', desc:'For developers and apps', run:() => saveText(n + '.json', JSON.stringify({ reference:D.ref, date:iso, service:D.category, description:D.desc, amount:D.amount, currency:'NGN', direction:D.credit ? 'credit' : 'debit', status:D.status, details:Object.fromEntries(rows.map(r => [r[0], r[1]])), items:vaultItems(D).map(i => ({ label:i.k, value:i.v, serial:i.serial || '' })) }, null, 2), 'application/json') },
+    { icon:'file', tint:'t-gray', name:'Text (.txt)', desc:'Plain text, opens anywhere', run:() => saveText(n + '.txt', 'SubHub receipt\n' + D.desc + ' \u00B7 ' + D.amountText + ' \u00B7 ' + STX[D.status][0] + '\n\n' + rows.map(r => r[0] + ': ' + r[1]).join('\n') + '\n', 'text/plain') }
   ];
 }
 
 /* ---- full screen receipt ---- */
-function closeReceipt() { if (!rcOpen) return; rcOpen.root.remove(); rcOpen = null; if (!openCtl) document.body.classList.remove('lock'); }
+const LOGO = '<svg viewBox="0 0 48 48"><defs><linearGradient id="lgS" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00aaff"/><stop offset="1" stop-color="#0059b8"/></linearGradient></defs><rect width="48" height="48" rx="14" fill="url(#lgS)"/><path d="M30 17.5c-1.4-1.6-3.6-2.5-6-2.5-3.4 0-6 1.8-6 4.6 0 6.6 12.5 3.4 12.5 9.6 0 2.7-2.7 4.3-6.4 4.3-2.6 0-5-.9-6.6-2.7" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>';
+function closeReceipt(fromPop) {
+  if (!rcOpen) return;
+  clearInterval(rcOpen.timer); rcOpen.root.remove(); rcOpen = null;
+  if (!openCtl) document.body.classList.remove('lock');
+  if (fromPop) rcPushed = false; else if (rcPushed) { rcPushed = false; history.back(); }
+}
+window.addEventListener('popstate', () => { if (rcOpen) closeReceipt(true); });
+
 function openReceipt(id) {
-  const x = cache.get(id); if (!x) return;
-  const s = STX[x.status], items = vaultItems(x), keep = rcOpen && rcOpen.id === id ? rcOpen.body.scrollTop : 0;
-  if (rcOpen) { rcOpen.root.remove(); rcOpen = null; }
-  const note = x.failNote ? ['bad', 'warn', x.failNote] : x.pendNote ? ['warn', 'warn', x.pendNote] : ['ok', 'check', x.credit ? 'Your wallet was credited successfully.' : 'Delivered successfully. Keep the reference for any enquiry.'];
-  const trk = '<div class="trk">' + stepsOf(x).map((p, i) => '<div class="stp ' + p.s + '" style="--d:' + (i * 220) + 'ms"><span class="dot">' + (p.s === 'done' ? ico('check') : p.s === 'failed' ? ico('x') : '<i class="mini-spin"></i>') + '</span><b>' + p.l + '</b><small>' + p.t + '</small></div>').join('') + '</div>';
-  const vault = items.length ? '<section class="card vault rise" style="--d:100ms"><div class="vh"><div><b>' + esc(x.pins ? 'Recharge PINs' : x.token.label) + '</b><small>' + items.length + (items.length > 1 ? ' items' : ' item') + (items.length > 3 ? ' \u00B7 scroll to see all' : '') + '</small></div><button class="vb" data-a="pcopy" aria-label="Copy all">' + ico('copy') + '</button><button class="vb" data-a="pdl" aria-label="Download">' + ico('download') + '</button></div><div class="vlist">' +
-    items.map(i => '<div class="vi"><div><small>' + esc(i.k) + '</small><code>' + esc(spaced(i.v)) + '</code></div><button class="cp" data-cp="' + esc(i.v) + '">Copy</button></div>').join('') + '</div></section>' : '';
-  const att = x.attempts.length ? '<section class="card att rise" style="--d:190ms"><h4>Delivery attempts</h4>' + (x.attempts.length > 1 ? '<p class="att-sub">SubHub Engine switched provider automatically.</p>' : '') + x.attempts.map((a, i) => { const st = STX[a.status]; return '<div class="att-row"><span class="att-n ' + st[1] + '">' + (i + 1) + '</span><div><b>' + esc(a.provider) + '</b><small>' + stamp(a.ts) + '</small></div><span class="st ' + st[1] + '">' + st[0] + '</span></div>'; }).join('') + '</section>' : '';
+  if (rcOpen) { clearInterval(rcOpen.timer); rcOpen.root.remove(); rcOpen = null; }
+  if (!rcPushed) { try { history.pushState({ rc:1 }, ''); rcPushed = true; } catch (e) {} }
   const root = el('div', 'rcs'); root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
   root.innerHTML = '<header class="rcs-top"><button class="icon-btn" data-a="back" aria-label="Back">' + ico('back') + '</button><h2>Transaction details</h2><button class="icon-btn" data-a="help" aria-label="Report a problem">' + ico('help') + '</button></header>' +
-    '<div class="rcs-body"><div class="rcs-in">' +
-    '<section class="card hero rise"><span class="logo"><img src="' + LOGO_URL + '" alt="SubHub"></span><div class="hsvc">' + esc(x.title) + '</div><div class="rc-amt">' + (x.credit ? '+' : '') + naira(x.amount) + '</div><div class="hs ' + s[1] + '">' + s[0] + '</div>' + trk +
-    '<div class="note ' + note[0] + '">' + ico(note[1]) + '<span>' + esc(note[2]) + '</span></div></section>' + vault +
-    '<section class="card det rise" style="--d:160ms"><h4>Transaction details</h4>' + rowsOf(x).map(r => '<div class="rc-row"><span>' + r[0] + '</span>' + (r[2] ? '<b><button data-cp="' + esc(r[1]) + '">' + esc(r[1]) + ico('copy') + '</button></b>' : '<b>' + esc(r[1]) + '</b>') + '</div>').join('') + '</section>' +
-    att + '<section class="card more-a rise" style="--d:220ms"><h4>More actions</h4>' + (x.credit ? '' : '<button class="mrow" data-a="again">' + ico('repeat') + '<span>Buy again</span>' + ico('chev') + '</button>') + '<button class="mrow" data-a="help">' + ico('help') + '<span>Report a problem</span>' + ico('chev') + '</button></section>' +
-    '</div></div><footer class="rcs-foot"><div class="rcs-in">' +
-    (x.status === 'pending' ? '<button class="btn btn-primary" data-a="chk"><span class="spinner"></span><span class="lbl">Check status</span></button>' : '<div class="grid2"><button class="btn btn-ghost" data-a="dl">' + ico('download') + ' Download</button><button class="btn btn-primary" data-a="share">' + ico('share') + ' Share receipt</button></div>') + '</div></footer>';
-  root.querySelectorAll('.logo img').forEach(im => im.addEventListener('error', () => { im.parentNode.innerHTML = LOGO; }));
-  root.addEventListener('click', async e => {
-    const cp = e.target.closest('[data-cp]'); if (cp) { copy(cp.dataset.cp, 'Copied'); return; }
-    const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
-    if (a === 'back') closeReceipt();
-    else if (a === 'share') shareReceipt(x);
-    else if (a === 'dl') dlSheet('Download receipt', 'Download as:', receiptOpts(x));
-    else if (a === 'pdl') dlSheet('Download ' + (x.pins ? 'PINs' : 'token'), 'Download as:', itemsOpts(x));
-    else if (a === 'pcopy') copy(items.map(i => i.k + ': ' + i.v).join('\n'), 'Copied all');
-    else if (a === 'again') go(buyAgainUrl(x));
-    else if (a === 'help') go(REPORT_URL + '?ref=' + encodeURIComponent(x.ref));
-    else if (a === 'chk') {
-      b.disabled = true; b.classList.add('loading');
-      try {
-        const u = await fetchOne(x.id, true);
-        all = all.map(t => t.id === u.id ? u : t);
-        if (u.status === 'success') toast('Transaction completed', u.title, 'success');
-        else if (u.status === 'failed') toast('Transaction failed', 'Your money was returned to your wallet.', 'error');
-        else toast('Still pending', 'Please check again in a few minutes.', 'info');
-        renderSummary(); renderList(shown); openReceipt(u.id);
-      } catch (err) { b.disabled = false; b.classList.remove('loading'); toast('Could not check', err.message, 'error'); }
-    }
-  });
+    '<div class="rcs-body"><div class="rcs-in" id="rcBody"></div></div><footer class="rcs-foot"><div class="rcs-in" id="rcFoot"></div></footer>';
   document.body.appendChild(root); document.body.classList.add('lock');
-  rcOpen = { id, root, body:root.querySelector('.rcs-body') }; rcOpen.body.scrollTop = keep;
+  rcOpen = { id, root, body:root.querySelector('.rcs-body'), D:null, timer:null };
+  root.addEventListener('click', onReceiptClick);
+  const cached = details.get(id);
+  if (cached) { paintReceipt(cached); if (cached.status === 'pending') fetchOne(id).then(U => { if (rcOpen && rcOpen.id === id && U.status !== 'pending') announce(U); }, () => {}); return; }
+  rcBusy('<section class="card sk" style="height:300px"></section><section class="card sk" style="height:220px"></section>');
+  fetchOne(id).then(D => paintReceipt(D), err => {
+    if (!rcOpen || rcOpen.id !== id) return;
+    rcBusy('<section class="card empty"><div class="ill" style="background:rgba(232,51,74,.1);color:var(--error)">' + ico('warn') + '</div><h3>Could not load</h3><p>' + esc(err.message) + '</p><button class="btn btn-primary sm" data-a="retry">Try again</button></section>');
+  });
+}
+function rcBusy(html) { $('rcBody').innerHTML = html; $('rcFoot').innerHTML = ''; }
+
+function paintReceipt(D) {
+  if (!rcOpen || rcOpen.id !== D.id) return;
+  rcOpen.D = D;
+  const s = STX[D.status], items = vaultItems(D), keep = rcOpen.body.scrollTop;
+  const kind = ({ success:['ok', 'check'], pending:['warn', 'warn'], failed:['bad', 'warn'], reversed:['warn', 'info'] })[D.status];
+  const trk = '<div class="trk">' + stepsOf(D).map((p, i) => '<div class="stp ' + p.s + '" style="--d:' + (i * 220) + 'ms"><span class="dot">' + (p.s === 'done' ? ico('check') : p.s === 'pending' ? '<i class="mini-spin"></i>' : ico('x')) + '</span><b>' + esc(p.l) + '</b><small>' + esc(p.t) + '</small></div>').join('') + '</div>';
+  const hero = '<section class="card hero rise"><span class="logo"><img src="' + LOGO_URL + '" alt="SubHub"></span><div class="hsvc">' + esc(D.desc) + '</div><div class="rc-amt">' + (D.credit ? '+' : '') + esc(D.amountText) + '</div><div class="hs ' + s[1] + '">' + s[0] + '</div>' + trk +
+    (D.message ? '<div class="note ' + kind[0] + '">' + ico(kind[1]) + '<span>' + esc(D.message) + '</span></div>' : '') + '</section>';
+  let vault = '';
+  if (items.length) {
+    const v = D.delivery, title = D.type === 'epin' ? 'Recharge cards' : D.type === 'exam' ? 'Result checker PINs' : 'Meter token';
+    const subt = D.type === 'epin' ? [v.network, v.faceValue != null ? naira(v.faceValue, 0) + ' each' : ''].filter(Boolean).join(' \u00B7 ') : D.type === 'electricity' ? [v.disco, v.meterNumber ? 'Meter ' + v.meterNumber : ''].filter(Boolean).join(' \u00B7 ') : v.exam || '';
+    vault = '<section class="card vault rise" style="--d:100ms"><div class="vh"><div><b>' + title + '</b><small>' + esc([items.length + (items.length > 1 ? ' items' : ' item'), subt].filter(Boolean).join(' \u00B7 ')) + '</small></div><button class="vb" data-a="pcopy" aria-label="Copy all">' + ico('copy') + '</button><button class="vb" data-a="pdl" aria-label="Download">' + ico('download') + '</button></div><div class="vlist">' +
+      items.map(i => '<div class="vi"><div><small>' + esc(i.k) + '</small><code>' + esc(i.f) + '</code>' + (i.serial ? '<small class="sr">Serial: ' + esc(i.serial) + '</small>' : '') + '</div><div class="vact"><button class="cp" data-cp="' + esc(i.v) + '">Copy</button>' + (i.dial ? '<a class="cp go" href="' + esc(i.dial) + '">Load</a>' : '') + '</div></div>').join('') + '</div></section>';
+  }
+  const refund = D.refund ? '<section class="card banner rise" style="--d:130ms"><span class="bi">' + ico('undo') + '</span><div><b>Refunded to your wallet</b><small>' + esc(D.refund.amountFormatted || naira(D.refund.amount)) + (D.refund.at ? ' \u00B7 ' + esc(fullDate(toTs(D.refund.at))) : '') + '</small></div></section>' : '';
+  const det = '<section class="card det rise" style="--d:160ms"><h4>Transaction details</h4>' + rowsOf(D).map(r => '<div class="rc-row"><span>' + esc(r[0]) + '</span>' + (r[2] ? '<b><button data-cp="' + esc(r[1]) + '">' + esc(r[1]) + ico('copy') + '</button></b>' : '<b>' + esc(r[1]) + '</b>') + '</div>').join('') + '</section>';
+  const ussd = D.ussd.length ? '<section class="card att rise" style="--d:190ms"><h4>Useful codes</h4>' + D.ussd.map(u => '<div class="att-row"><div><b>' + esc(u.label) + '</b><small>' + esc(u.code) + '</small></div><button class="cp" data-cp="' + esc(u.code) + '">Copy</button><a class="cp go" href="' + esc(u.dial) + '">Dial</a></div>').join('') + '</section>' : '';
+  const att = D.attempts.length ? '<section class="card att rise" style="--d:210ms"><h4>Delivery attempts</h4>' + (D.attempts.length > 1 ? '<p class="att-sub">SubHub Engine switched provider automatically.</p>' : '') + D.attempts.map((a, i) => { const st = STX[statusOf(a.status)]; return '<div class="att-row"><span class="att-n ' + st[1] + '">' + (i + 1) + '</span><div><b>' + esc(a.provider) + '</b><small>' + (a.at ? esc(fullDate(toTs(a.at))) : '') + '</small></div><span class="st ' + st[1] + '">' + st[0] + '</span></div>'; }).join('') + '</section>' : '';
+  const more = '<section class="card more-a rise" style="--d:230ms"><h4>More actions</h4>' + (BUYABLE.indexOf(D.type) > -1 ? '<button class="mrow" data-a="again">' + ico('repeat') + '<span>Buy again</span>' + ico('chev') + '</button>' : '') + '<button class="mrow" data-a="help">' + ico('help') + '<span>Report a problem</span>' + ico('chev') + '</button></section>';
+  $('rcBody').innerHTML = hero + vault + refund + det + ussd + att + more;
+  $('rcFoot').innerHTML = D.status === 'pending' ? '<button class="btn btn-primary" data-a="chk"><span class="spinner"></span><span class="lbl">Check status</span></button>' : '<div class="grid2"><button class="btn btn-ghost" data-a="dl">' + ico('download') + ' Download</button><button class="btn btn-primary" data-a="share">' + ico('share') + ' Share receipt</button></div>';
+  rcOpen.root.querySelectorAll('.logo img').forEach(im => im.addEventListener('error', () => { im.parentNode.innerHTML = LOGO; }));
+  rcOpen.body.scrollTop = keep;
+  setPoll();
+}
+
+/* a pending receipt refreshes itself every few seconds */
+function setPoll() {
+  if (!rcOpen) return;
+  clearInterval(rcOpen.timer); rcOpen.timer = null;
+  if (!rcOpen.D || rcOpen.D.status !== 'pending') return;
+  const id = rcOpen.id; let n = 0;
+  rcOpen.timer = setInterval(async () => {
+    if (!rcOpen || rcOpen.id !== id) return;
+    if (++n > POLL_MAX) { clearInterval(rcOpen.timer); return; }
+    try { const U = await fetchOne(id); if (rcOpen && rcOpen.id === id && U.status !== 'pending') announce(U); } catch (e) {}
+  }, POLL_MS);
+}
+function announce(U) {
+  const i = items.findIndex(x => x.id === U.id); if (i > -1) { items[i].status = U.status; items[i].after = U.after; }
+  if (U.status === 'success') toast('Transaction completed', U.title, 'success');
+  else if (U.status === 'failed') toast('Transaction failed', 'Your money was returned to your wallet.', 'error');
+  else if (U.status === 'reversed') toast('Transaction reversed', U.title, 'warn');
+  paintReceipt(U); renderList(); loadSummary();
+}
+async function onReceiptClick(e) {
+  const cp = e.target.closest('[data-cp]'); if (cp) { copy(cp.dataset.cp, 'Copied'); return; }
+  const b = e.target.closest('[data-a]'); if (!b || !rcOpen) return;
+  const a = b.dataset.a, D = rcOpen.D, id = rcOpen.id;
+  if (a === 'back') closeReceipt();
+  else if (a === 'retry') { const root = rcOpen.root; closeReceipt(true); openReceipt(id); root.remove(); }
+  else if (a === 'help') go(REPORT_URL + '?ref=' + encodeURIComponent(D ? D.ref : id));
+  else if (!D) return;
+  else if (a === 'share') shareReceipt(D);
+  else if (a === 'dl') dlSheet('Download receipt', 'Download as:', receiptOpts(D));
+  else if (a === 'pdl') dlSheet('Download ' + (D.type === 'electricity' ? 'token' : 'PINs'), 'Download as:', itemsOpts(D));
+  else if (a === 'pcopy') copy(vaultItems(D).map(i => i.k + ': ' + i.v + (i.serial ? ' (Serial ' + i.serial + ')' : '')).join('\n'), 'Copied all');
+  else if (a === 'again') go(buyAgainUrl(D));
+  else if (a === 'chk') {
+    b.disabled = true; b.classList.add('loading');
+    try {
+      const U = await fetchOne(id);
+      if (U.status === 'pending') { toast('Still pending', 'Please check again in a few minutes.', 'info'); paintReceipt(U); }
+      else announce(U);
+    } catch (err) { b.disabled = false; b.classList.remove('loading'); toast('Could not check', err.message, 'error'); }
+  }
 }
 
 /* the picture: drawn on a canvas, light theme always (looks right when shared on WhatsApp) */
+let logoImg = null;
+(function () { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { logoImg = im; }; im.src = LOGO_URL; })();
+const SPATH = 'M30 17.5c-1.4-1.6-3.6-2.5-6-2.5-3.4 0-6 1.8-6 4.6 0 6.6 12.5 3.4 12.5 9.6 0 2.7-2.7 4.3-6.4 4.3-2.6 0-5-.9-6.6-2.7';
 async function canvasReady() { try { await Promise.all(['800 28px Sora', '700 15px Sora', '600 15px Sora', '500 12px Sora'].map(f => document.fonts.load(f))); } catch (e) {} }
-function receiptCanvas(x) {
-  const W = 640, pad = 40, k = 2, rows = rowsOf(x), items = vaultItems(x);
-  const col = x.status === 'success' ? '#00c07a' : x.status === 'pending' ? '#f59e0b' : '#e8334a';
+function receiptCanvas(D) {
+  const W = 640, pad = 40, k = 2, rows = rowsOf(D), items = vaultItems(D), col = colorOf(D.status);
   const SANS = 'Sora, system-ui, -apple-system, Segoe UI, Roboto, sans-serif', MONO = 'ui-monospace, Menlo, Consolas, monospace';
   const f = (w, s) => w + ' ' + s + 'px ' + SANS, m = document.createElement('canvas').getContext('2d');
   const wrap = (t, w, font) => {
@@ -522,7 +651,7 @@ function receiptCanvas(x) {
     if (cur) out.push(cur); return out.length ? out : [''];
   };
   const R = rows.map(r => { const L = wrap(r[1], W - pad * 2 - 190, f('700', 15)); return { l:r[0], L, h:Math.max(48, 24 + L.length * 22) }; });
-  const rowsH = R.reduce((s, r) => s + r.h, 0), itemsH = items.length ? items.length * 54 + 12 : 0, top = 356;
+  const rowsH = R.reduce((s, r) => s + r.h, 0), itemH = i => i.serial ? 74 : 54, itemsH = items.length ? items.reduce((s, i) => s + itemH(i), 0) + 12 : 0, top = 356;
   const H = top + rowsH + (itemsH ? itemsH + 14 : 0) + 150;
   const c = document.createElement('canvas'); c.width = W * k; c.height = H * k;
   const g = c.getContext('2d'); g.scale(k, k);
@@ -537,18 +666,19 @@ function receiptCanvas(x) {
   g.restore();
   g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = f('800', 28); g.fillText('Sub', pad + 68, 66); const sw = g.measureText('Sub').width; g.fillStyle = '#c8ecff'; g.fillText('Hub', pad + 68 + sw, 66);
   g.fillStyle = 'rgba(255,255,255,.85)'; g.font = f('600', 14); g.fillText('Transaction receipt', pad + 68, 88);
-  g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = f('700', 14); g.fillText(new Date(x.ts).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }), W - pad, 60);
-  g.fillStyle = 'rgba(255,255,255,.8)'; g.font = f('600', 13); g.fillText(timeOf(x.ts), W - pad, 82);
+  g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = f('700', 14); g.fillText(new Date(D.ts).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }), W - pad, 60);
+  g.fillStyle = 'rgba(255,255,255,.8)'; g.font = f('600', 13); g.fillText(timeOf(D.ts), W - pad, 82);
   /* status badge */
   const cx = W / 2; g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, 160, 44, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(cx, 160, 34, 0, 7); g.fill();
   g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath();
-  if (x.status === 'success') { g.moveTo(cx - 14, 160); g.lineTo(cx - 4, 170); g.lineTo(cx + 15, 149); }
-  else if (x.status === 'pending') { g.moveTo(cx, 146); g.lineTo(cx, 161); g.lineTo(cx + 10, 168); }
+  if (D.status === 'success') { g.moveTo(cx - 14, 160); g.lineTo(cx - 4, 170); g.lineTo(cx + 15, 149); }
+  else if (D.status === 'pending') { g.moveTo(cx, 146); g.lineTo(cx, 161); g.lineTo(cx + 10, 168); }
+  else if (D.status === 'reversed') { g.moveTo(cx + 13, 160); g.lineTo(cx - 13, 160); g.moveTo(cx - 3, 150); g.lineTo(cx - 13, 160); g.lineTo(cx - 3, 170); }
   else { g.moveTo(cx - 12, 148); g.lineTo(cx + 12, 172); g.moveTo(cx + 12, 148); g.lineTo(cx - 12, 172); }
   g.stroke();
-  g.textAlign = 'center'; g.fillStyle = '#0d1a2e'; g.font = f('800', 40); g.fillText((x.credit ? '+' : '') + naira(x.amount), cx, 256);
-  g.fillStyle = '#4d6480'; g.font = f('600', 17); let tt = x.title; while (g.measureText(tt).width > W - pad * 2 && tt.length > 8) tt = tt.slice(0, -2); if (tt !== x.title) tt += '...'; g.fillText(tt, cx, 286);
-  const lab = STX[x.status][0]; g.font = f('800', 14); const lw = g.measureText(lab).width + 36;
+  g.textAlign = 'center'; g.fillStyle = '#0d1a2e'; g.font = f('800', 40); g.fillText((D.credit ? '+' : '') + D.amountText, cx, 256);
+  g.fillStyle = '#4d6480'; g.font = f('600', 17); let tt = D.desc; while (g.measureText(tt).width > W - pad * 2 && tt.length > 8) tt = tt.slice(0, -2); if (tt !== D.desc) tt += '...'; g.fillText(tt, cx, 286);
+  const lab = STX[D.status][0]; g.font = f('800', 14); const lw = g.measureText(lab).width + 36;
   g.fillStyle = col + '22'; rr(cx - lw / 2, 300, lw, 30, 15); g.fill(); g.fillStyle = col; g.fillText(lab, cx, 320);
   /* watermark */
   g.save(); g.translate(cx, top + rowsH / 2 + 20); g.rotate(-0.38); g.font = f('800', 84); g.fillStyle = col + '12'; g.fillText(lab.toUpperCase(), 0, 0); g.restore();
@@ -563,7 +693,13 @@ function receiptCanvas(x) {
   /* PINs / token */
   if (itemsH) {
     y += 14; g.fillStyle = '#eef7ff'; rr(pad, y, W - pad * 2, itemsH, 16); g.fill(); g.textAlign = 'left';
-    items.forEach((it, i) => { const yy = y + 6 + i * 54; g.fillStyle = '#8096b8'; g.font = f('800', 11); g.fillText(it.k.toUpperCase(), pad + 18, yy + 20); g.fillStyle = '#0d1a2e'; g.font = '700 20px ' + MONO; g.fillText(spaced(it.v), pad + 18, yy + 44); });
+    let yy = y + 6;
+    items.forEach(it => {
+      g.fillStyle = '#8096b8'; g.font = f('800', 11); g.fillText(it.k.toUpperCase(), pad + 18, yy + 20);
+      g.fillStyle = '#0d1a2e'; g.font = '700 20px ' + MONO; g.fillText(it.f, pad + 18, yy + 44);
+      if (it.serial) { g.fillStyle = '#4d6480'; g.font = f('600', 12); g.fillText('Serial: ' + it.serial, pad + 18, yy + 63); }
+      yy += itemH(it);
+    });
     y += itemsH;
   }
   /* footer */
@@ -592,10 +728,10 @@ function downloadFile(url, name, b64, mime) {
   if (window.AndroidDownload) { window.AndroidDownload.saveFile(b64, name, mime); toast('Saved', 'Look in your Downloads folder.', 'success'); return; }
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('Downloaded', name, 'success');
 }
-async function receiptPng(x) { await canvasReady(); return receiptCanvas(x).toDataURL('image/png'); }
-async function downloadReceipt(x) { const url = await receiptPng(x); downloadFile(url, 'subhub-receipt-' + x.ref + '.png', url.split(',')[1], 'image/png'); }
-async function shareReceipt(x) {
-  const url = await receiptPng(x), b64 = url.split(',')[1], name = 'subhub-receipt-' + x.ref + '.png';
+async function receiptPng(D) { await canvasReady(); return receiptCanvas(D).toDataURL('image/png'); }
+async function downloadReceipt(D) { const url = await receiptPng(D); downloadFile(url, 'subhub-receipt-' + D.ref + '.png', url.split(',')[1], 'image/png'); }
+async function shareReceipt(D) {
+  const url = await receiptPng(D), b64 = url.split(',')[1], name = 'subhub-receipt-' + D.ref + '.png';
   if (window.AndroidShare) { window.AndroidShare.shareImage(b64, name); return; }
   try {
     const blob = await (await fetch(url)).blob(), f = new File([blob], name, { type:'image/png' });
@@ -605,16 +741,25 @@ async function shareReceipt(x) {
 }
 
 /* ============================================================================
-   9. STATEMENT (CSV of what matches the current filters)
+   9. STATEMENT (CSV of everything that matches the current filters)
 ============================================================================ */
 function exportStatement() {
-  const l = filtered(), when = ({ month:'this month', last:'last month', d90:'the last 90 days', all:'all time' })[F.period];
-  const c = sheet('<h3>Download statement</h3><p class="lead">Your statement includes <b>' + l.length + ' transaction' + (l.length === 1 ? '' : 's') + '</b> for <b>' + when + '</b>' + (activeFilters() || F.type !== 'all' || F.q ? ' (with your filters)' : '') + '.</p><button class="btn btn-primary" id="stGo"' + (l.length ? '' : ' disabled') + '>' + ico('download') + ' Download CSV</button><p class="lead" style="margin:12px 0 0;font-size:.78rem">Opens in Excel or Google Sheets.</p>');
-  c.sh.querySelector('#stGo').addEventListener('click', () => {
-    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const csv = ['Date,Reference,Service,Description,Details,Amount (NGN),Direction,Status,Balance after (NGN)'].concat(l.map(x => [new Date(x.ts).toISOString(), x.ref, typeOf(x).label, x.title, x.who, x.amount.toFixed(2), x.credit ? 'Credit' : 'Debit', STX[x.status][0], isNum(x.after) ? x.after.toFixed(2) : ''].map(q).join(','))).join('\n');
-    const b64 = btoa(unescape(encodeURIComponent('\uFEFF' + csv)));
-    c.close(); downloadFile('data:text/csv;base64,' + b64, 'subhub-statement.csv', b64, 'text/csv');
+  const withF = activeFilters() || F.type !== 'all' || F.q;
+  const c = sheet('<h3>Download statement</h3><p class="lead">Your statement covers <b>' + periodLabel() + '</b>' + (withF ? ' with your current filters' : '') + '. Every matching transaction is included, not only the ones on screen.</p><button class="btn btn-primary" id="stGo"><span class="spinner"></span><span class="lbl">' + ico('download') + ' Download CSV</span></button><p class="lead" id="stMsg" style="margin:12px 0 0;font-size:.78rem">Opens in Excel or Google Sheets.</p>');
+  const go2 = c.sh.querySelector('#stGo'), msg = c.sh.querySelector('#stMsg');
+  go2.addEventListener('click', async () => {
+    go2.disabled = true; go2.classList.add('loading'); msg.textContent = 'Preparing your statement...';
+    try {
+      const words = F.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const r = await fetchPages(p => query(p, SUM_LIMIT), SUM_MAX_PAGES);
+      const l = r.list.filter(x => (F.dir === 'all' || (F.dir === 'in') === x.credit) && words.every(w => x.hay.indexOf(w) > -1));
+      if (!l.length) { go2.disabled = false; go2.classList.remove('loading'); msg.textContent = 'No transactions match these filters.'; return; }
+      const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const csv = ['Date,Reference,Service,Description,Details,Amount (NGN),Direction,Status,Balance after (NGN)'].concat(l.map(x => [new Date(x.ts).toISOString(), x.ref, x.category, x.title, x.sub, x.amount.toFixed(2), x.credit ? 'Credit' : 'Debit', STX[x.status][0], isNum(Number(x.after)) && x.after != null ? num(x.after).toFixed(2) : ''].map(q).join(','))).join('\n');
+      const b64 = btoa(unescape(encodeURIComponent('\uFEFF' + csv)));
+      c.close(); downloadFile('data:text/csv;base64,' + b64, 'subhub-statement.csv', b64, 'text/csv');
+      if (r.capped) toast('Statement is partial', 'It holds your latest ' + l.length.toLocaleString('en-US') + ' matching transactions.', 'warn', 4500);
+    } catch (err) { go2.disabled = false; go2.classList.remove('loading'); msg.textContent = err.message; }
   });
 }
 
@@ -622,28 +767,48 @@ function exportStatement() {
    10. FILTER SHEET + EVENTS
 ============================================================================ */
 function filterSheet() {
-  const draft = { status:F.status, dir:F.dir, sort:F.sort };
+  const draft = { status:F.status, dir:F.dir }, today = ymd(new Date());
   const grp = (k, label, list) => '<div class="lbl-s">' + label + '</div><div class="opts" data-k="' + k + '">' + list.map(i => '<button type="button" class="opt ' + (draft[k] === i[0] ? 'on' : '') + '" data-v="' + i[0] + '">' + i[1] + '</button>').join('') + '</div>';
-  const c = sheet('<h3>Filters</h3>' + grp('status', 'Status', [['all', 'All'], ['success', 'Successful'], ['pending', 'Pending'], ['failed', 'Failed']]) + grp('dir', 'Money', [['all', 'All'], ['out', 'Money out'], ['in', 'Money in']]) + grp('sort', 'Sort by', [['new', 'Newest'], ['old', 'Oldest'], ['high', 'Highest amount']]) +
+  const c = sheet('<h3>Filters</h3>' + grp('status', 'Status', [['all', 'All'], ['success', 'Successful'], ['pending', 'Pending'], ['failed', 'Failed'], ['reversed', 'Reversed']]) + grp('dir', 'Money', [['all', 'All'], ['out', 'Money out'], ['in', 'Money in']]) +
+    '<div class="lbl-s">Date range</div><div class="dates"><label><small>From</small><input type="date" id="dFrom" max="' + today + '" value="' + esc(F.from) + '"></label><label><small>To</small><input type="date" id="dTo" max="' + today + '" value="' + esc(F.to) + '"></label></div>' +
     '<div class="grid2" style="margin-top:22px"><button class="btn btn-ghost" id="fReset">Reset</button><button class="btn btn-primary" id="fApply">Show results</button></div>');
   c.sh.addEventListener('click', e => { const b = e.target.closest('.opt'); if (!b) return; const k = b.parentElement.dataset.k; draft[k] = b.dataset.v; b.parentElement.querySelectorAll('.opt').forEach(o => o.classList.toggle('on', o === b)); });
-  c.sh.querySelector('#fReset').addEventListener('click', () => { Object.assign(F, { status:'all', dir:'all', sort:'new' }); c.close(); refilter(); });
-  c.sh.querySelector('#fApply').addEventListener('click', () => { Object.assign(F, draft); c.close(); refilter(); });
+  c.sh.querySelector('#fReset').addEventListener('click', () => {
+    const sk = serverKey(), pk = periodKey();
+    F.status = 'all'; F.dir = 'all'; F.from = ''; F.to = ''; if (F.period === 'custom') F.period = 'month';
+    c.close(); afterChange(sk, pk);
+  });
+  c.sh.querySelector('#fApply').addEventListener('click', () => {
+    const sk = serverKey(), pk = periodKey();
+    let from = c.sh.querySelector('#dFrom').value, to = c.sh.querySelector('#dTo').value;
+    if (from && to && from > to) { const t = from; from = to; to = t; }
+    F.status = draft.status; F.dir = draft.dir;
+    if (from || to) { F.period = 'custom'; F.from = from; F.to = to; }
+    else if (F.period === 'custom') { F.period = 'month'; F.from = ''; F.to = ''; }
+    c.close(); afterChange(sk, pk);
+  });
 }
 
-$('period').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b || F.period === b.dataset.p) return; F.period = b.dataset.p; renderPeriod(); refilter(true); window.scrollTo({ top: 0, behavior: 'smooth' }); });
-$('chips').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b || F.type === b.dataset.t) return; F.type = b.dataset.t; renderChips(); refilter(); });
-let qT; $('q').addEventListener('input', () => { renderTools(); clearTimeout(qT); qT = setTimeout(() => { if (F.q === $('q').value) return; F.q = $('q').value; refilter(); }, 200); });
-$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(qT); if (F.q !== $('q').value) { F.q = $('q').value; refilter(); } $('q').blur(); } });
-$('qClear').addEventListener('click', () => { clearTimeout(qT); $('q').value = ''; if (F.q) { F.q = ''; refilter(); } renderTools(); $('q').focus(); });
+$('period').addEventListener('click', e => {
+  const b = e.target.closest('[data-p]'); if (!b || F.period === b.dataset.p || b.dataset.p === 'custom') return;
+  const sk = serverKey(), pk = periodKey(); F.period = b.dataset.p; F.from = ''; F.to = '';
+  afterChange(sk, pk); window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+$('chips').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b || F.type === b.dataset.t) return; const sk = serverKey(), pk = periodKey(); F.type = b.dataset.t; afterChange(sk, pk); });
+let qT; const applyQ = () => { if (F.q === $('q').value) return; F.q = $('q').value; renderList(); checkMore(); };
+$('q').addEventListener('input', () => { renderTools(); clearTimeout(qT); qT = setTimeout(applyQ, 200); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(qT); applyQ(); $('q').blur(); } });
+$('qClear').addEventListener('click', () => { clearTimeout(qT); $('q').value = ''; applyQ(); renderTools(); $('q').focus(); });
 $('fBtn').addEventListener('click', filterSheet);
 $('exportBtn').addEventListener('click', exportStatement);
 $('backBtn').addEventListener('click', () => { if (rcOpen) { closeReceipt(); return; } if (history.length > 1) history.back(); else go(DASH_URL); });
 $('list').addEventListener('click', e => {
   const t = e.target.closest('.tx'); if (t) { openReceipt(t.dataset.id); return; }
-  if (e.target.closest('#retry')) load();
-  if (e.target.closest('#clearF')) { Object.assign(F, { type:'all', status:'all', dir:'all', sort:'new', q:'' }); $('q').value = ''; renderChips(); refilter(); }
+  if (e.target.closest('#retry')) resetList();
+  if (e.target.closest('#moreRetry')) { moreFailed = false; renderList(); loadPage(); }
+  if (e.target.closest('#clearF')) { const sk = serverKey(), pk = periodKey(); Object.assign(F, { type:'all', status:'all', dir:'all', q:'' }); $('q').value = ''; afterChange(sk, pk); }
 });
+$('sum').addEventListener('click', e => { if (e.target.closest('#sumRetry')) loadSummary(); });
 function applyTheme(d) { document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light'); store.setRaw('sh_dark', d ? '1' : '0'); $('themeBtn').innerHTML = ico(d ? 'sun' : 'moon'); }
 $('themeBtn').addEventListener('click', () => applyTheme(document.documentElement.getAttribute('data-theme') !== 'dark'));
 
@@ -653,11 +818,9 @@ $('themeBtn').addEventListener('click', () => applyTheme(document.documentElemen
 if (!store.raw(TOKEN_KEY)) { goLogin(); return; }
 fillIcons();
 $('themeBtn').innerHTML = ico(document.documentElement.getAttribute('data-theme') === 'dark' ? 'sun' : 'moon');
-renderPeriod(); renderChips(); renderTools();
-$('sum').innerHTML = '<div class="sk" style="height:200px;background-color:rgba(255,255,255,.08)"></div>';
-load().then(async () => {
-  /* deep link: transactions.html?ref=<reference> opens that receipt (push notifications can use it) */
-  const ref = new URLSearchParams(location.search).get('ref'); if (!ref) return;
-  try { const x = cache.get(ref) || await fetchOne(ref); openReceipt(x.id); } catch (e) { toast('Could not open transaction', e.message, 'error'); }
-});
+renderPeriod(); renderChips(); renderTools(); renderSummary();
+resetList(); loadSummary();
+/* deep link: transactions.html?ref=<reference> opens that receipt (push notifications can use it) */
+const deepRef = new URLSearchParams(location.search).get('ref');
+if (deepRef) openReceipt(deepRef);
 })();
