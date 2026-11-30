@@ -495,8 +495,11 @@ function imgBox(cls, sources, fb) {
   const list = [].concat(sources || []).filter(Boolean);
   const meta = ' data-srcs="' + esc(list.join('|')) + '"' +
     (fb ? ' data-fb="' + esc(fb.text || '') + '" data-fbbg="' + esc(fb.bg || '') + '" data-fbfg="' + esc(fb.fg || '') + '"' : '');
-  for (const u of list) {
-    if (imgKnown(u)) return '<span class="imgbox loaded ' + (cls || '') + '" data-h="1"' + meta + '><img src="' + esc(u) + '" alt=""/></span>';
+  for (let i = 0; i < list.length; i++) {
+    const u = list[i];
+    /* A source further down the list (the default avatar) may be remembered while the first choice (the real photo) is not.
+       Show the remembered one for now, but leave the box open (no data-h) so the better source is still tried. */
+    if (imgKnown(u)) return '<span class="imgbox loaded ' + (cls || '') + '"' + (i === 0 ? ' data-h="1"' : '') + meta + '><img src="' + esc(u) + '" alt=""/></span>';
   }
   return '<span class="imgbox ' + (cls || '') + '"' + meta + '><img src="' + PLACEHOLDER + '" alt=""/></span>';
 }
@@ -1596,39 +1599,109 @@ function txInfo(tx) {
   details = details.filter(d => d[1] != null && String(d[1]).trim() !== '');
   return { title: title || TX_LABEL[tx.type] || 'Transaction', sub: sub, icon: meta[0], cls: meta[1], credit: isCredit(tx), details: details, pins: pins };
 }
+/* The backend now sends each transaction ready to show (title, subtitle, direction ...).
+   A saved copy from before the change still has the old fields, so both are understood. */
+const isCreditDir = (d, type) => d ? /^(credit|in|incoming|received|cr)$/i.test(String(d)) : CREDIT_TYPES.indexOf(type) > -1;
+function listItem(tx) {
+  tx = tx || {};
+  if (tx.reference && tx.title) return tx;
+  const i = txInfo(tx);
+  return { id: tx.requestId, reference: tx.requestId, type: tx.type, title: i.title, subtitle: i.sub, direction: i.credit ? 'credit' : 'debit',
+    amount: tx.amount, status: tx.status, createdAt: tx.createdAt };
+}
 async function loadTransactions(quiet) {
   const r = await api(EP.transactions + '?limit=6');
   if (!r.ok || !r.data.success) { if (!quiet && !S.txns.length) $('#txList').innerHTML = emptyHTML('fa-receipt', r.network ? 'No connection' : 'Could not load transactions', 'txRetry'); const b = $('#txRetry'); if (b) b.onclick = () => loadTransactions(); return; }
-  S.txns = r.data.transactions || [];
+  S.txns = (r.data.transactions || r.data.items || r.data.data || []).map(listItem);
   renderTransactions();
   saveCache();
 }
 /* The number in "Recent (6) Transactions": the HTML has <span id="txCount">6</span> and the script only fills in the real count. */
 function setTxCount(n) { const el = $('#txCount'); if (el) el.textContent = n; }
 function renderTransactions() {
-  const list = S.txns.slice(0, 6);
+  const list = S.txns.slice(0, 6).map(listItem);
   setTxCount(list.length);
   if (!list.length) { renderTransactions._sig = ''; $('#txList').innerHTML = emptyHTML('fa-receipt', 'No transactions yet'); return; }
-  const tsig = JSON.stringify(list.map(t => [t.requestId, t.status, t.amount, t.createdAt]));
+  const tsig = JSON.stringify(list.map(t => [t.reference, t.status, t.amount, t.createdAt]));
   if (renderTransactions._sig === tsig && $('#txList .tx')) return;      // same data: leave the list alone, nothing flickers
   renderTransactions._sig = tsig;
   $('#txList').innerHTML = list.map(tx => {
-    const i = txInfo(tx), st = String(tx.status || 'pending').toLowerCase();
-    return '<div class="tx" data-ref="' + esc(tx.requestId) + '"><div class="tx-ico ' + i.cls + '"><i class="fas ' + i.icon + '"></i></div>' +
-      '<div class="tx-body"><div class="tx-desc">' + esc(i.title) + '</div><div class="tx-meta"><i class="far fa-clock"></i>' + esc(fmtDate(tx.createdAt)) + (i.sub ? DOT + esc(i.sub) : '') + '</div></div>' +
-      '<div class="tx-r"><div class="tx-amt ' + (i.credit ? 'crd' : 'dbt') + '">' + (i.credit ? '+' : '-') + naira0(tx.amount) + '</div><span class="bdg ' + esc(st === 'reversed' ? 'failed' : st) + '">' + esc(st) + '</span></div></div>';
+    const meta = TX_META[tx.type] || ['fa-receipt', 'ico-sky'], credit = isCreditDir(tx.direction, tx.type), st = String(tx.status || 'pending').toLowerCase();
+    return '<div class="tx" data-ref="' + esc(tx.reference) + '"><div class="tx-ico ' + meta[1] + '"><i class="fas ' + meta[0] + '"></i></div>' +
+      '<div class="tx-body"><div class="tx-desc">' + esc(tx.title) + '</div><div class="tx-meta"><i class="far fa-clock"></i>' + esc(fmtDate(tx.createdAt)) + (tx.subtitle ? DOT + esc(tx.subtitle) : '') + '</div></div>' +
+      '<div class="tx-r"><div class="tx-amt ' + (credit ? 'crd' : 'dbt') + '">' + (credit ? '+' : '-') + naira0(tx.amount) + '</div><span class="bdg ' + esc(st === 'reversed' ? 'failed' : st) + '">' + esc(st) + '</span></div></div>';
   }).join('');
   $$('#txList .tx').forEach(el => { el.onclick = () => showTxDetail(el.dataset.ref); });
 }
+
+/* The details of one transaction are loaded when it is tapped. The receipt opens at once with what the list
+   already knows, then fills in the rest when the details arrive. */
+let recRef = null;
+const txDetailMem = new Map();
+async function loadTxDetail(ref) {
+  const hit = txDetailMem.get(ref);
+  if (hit && String(hit.status).toLowerCase() !== 'pending') return hit;          // finished ones do not change
+  const r = await api(EP.transactions + '/' + encodeURIComponent(ref));
+  if (!r.ok || !r.data.success) throw new Error(r.network ? 'No connection' : (r.data.message || 'Could not load the details'));
+  const d = r.data.transaction || r.data.data || r.data;
+  txDetailMem.set(ref, d);
+  return d;
+}
+const humanize = k => String(k).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/^./, c => c.toUpperCase());
+const ROW_LABELS = { phone: 'Recipient', phoneNumber: 'Recipient', number: 'Number', accountNumber: 'Account number', meter: 'Meter number', meterNumber: 'Meter number',
+  smartcard: 'Smart card', smartCard: 'Smart card', smartcardNumber: 'Smart card', iuc: 'Smart card', name: 'Name', fullName: 'Name' };
+function kvRows(o) {                                       // whatever the backend puts in "beneficiary" becomes labelled rows
+  if (o == null || o === '') return [];
+  if (Array.isArray(o)) return o.reduce((a, x) => a.concat(kvRows(x)), []);
+  if (typeof o !== 'object') return [['Recipient', String(o)]];
+  if (o.label != null && o.value != null && typeof o.value !== 'object') return [[String(o.label), String(o.value)]];
+  return Object.keys(o).filter(k => o[k] != null && typeof o[k] !== 'object' && String(o[k]).trim() !== '').map(k => [ROW_LABELS[k] || humanize(k), String(o[k])]);
+}
+const PIN_KEYS = ['pins', 'items', 'tokens', 'token', 'pin', 'codes', 'examPin'];
+const DELIVERY_SKIP = PIN_KEYS.concat(['type', 'kind', 'label', 'title']);
+function deliveryParts(d) {                                // PINs / token inside "delivery", plus any other plain facts (units ...)
+  const x = d.delivery, none = { pins: [], rows: [] };
+  if (!x) return none;
+  const pinType = ['electricity', 'exam', 'epin'].indexOf(d.type) > -1;
+  if (typeof x !== 'object' && !pinType) return none;
+  const isTok = d.type === 'electricity' || /token/i.test(String(x.type || x.kind || x.label || ''));
+  let src = x;
+  if (typeof x === 'object' && !Array.isArray(x)) { const k = PIN_KEYS.find(k => x[k] != null && x[k] !== ''); src = k ? x[k] : null; }
+  const name = (d.product && d.product.name) || d.category || 'PIN';
+  const pins = parsePins(src).map(p => ({ pin: p.pin, serial: isTok ? '' : p.serial, type: isTok ? 'Token' : name }));
+  const rest = {};
+  if (x && typeof x === 'object' && !Array.isArray(x)) Object.keys(x).forEach(k => { if (DELIVERY_SKIP.indexOf(k) < 0) rest[k] = x[k]; });
+  return { pins: pins, rows: kvRows(rest) };
+}
+function detailReceipt(d) {
+  const credit = isCreditDir(d.direction, d.type), p = d.product || {}, dates = d.dates || {}, bal = d.balance || {};
+  const net = p.network ? (netOf(p.network) ? netOf(p.network).name : p.network) : '';
+  const nameLabel = { data: 'Plan', cable: 'Package', epin: 'Plan', exam: 'Exam' }[d.type] || 'Product';
+  const u = d.ussd, ussd = u == null ? '' : typeof u === 'string' ? u : Array.isArray(u) ? u.join(', ') : (u.code || u.value || '');
+  const dl = deliveryParts(d);
+  const rows = [['Service', d.category || TX_LABEL[d.type] || d.type], ['Reference', d.reference, 'txid'], ['Date', fmtDate(dates.createdAt)], ['Direction', credit ? 'Credit' : 'Debit']];
+  if (dates.completedAt) rows.push(['Completed', fmtDate(dates.completedAt)]);
+  if (isNum(bal.before) && isNum(bal.after) && (bal.before || bal.after)) rows.push(['Balance Before', naira(bal.before), 'bal'], ['Balance After', naira(bal.after), 'bal']);
+  const details = [].concat(
+    net ? [['Network', net]] : [], p.name ? [[nameLabel, p.name]] : [], p.planType ? [['Plan type', p.planType]] : [], p.validity ? [['Validity', p.validity]] : [],
+    p.quantity > 1 ? [['Quantity', p.quantity]] : [], kvRows(d.beneficiary), dl.rows,
+    num(d.discount) > 0 ? [['Discount', naira(d.discount)]] : [], num(d.cashback) > 0 ? [['Cashback', naira(d.cashback)]] : [],
+    ussd ? [['USSD code', ussd]] : [], d.channel ? [['Channel', humanize(d.channel)]] : [],
+    d.refund && d.refund.refunded ? [['Refunded', d.refund.amountFormatted || naira(d.refund.amount)]] : []
+  ).filter(r => r[1] != null && String(r[1]).trim() !== '');
+  return { status: d.status, amount: d.amount, type: d.type, ref: d.reference, note: d.message || '', rows: rows, details: details, pins: dl.pins };
+}
 function showTxDetail(ref) {
-  const tx = S.txns.find(t => t.requestId === ref); if (!tx) return;
-  const i = txInfo(tx);
+  const tx = S.txns.map(listItem).find(t => t.reference === ref); if (!tx) return;
+  recRef = ref;
+  const credit = isCreditDir(tx.direction, tx.type);
   showReceipt({
-    status: tx.status, amount: tx.amount, type: tx.type, ref: tx.requestId,
-    rows: [['Service', TX_LABEL[tx.type] || tx.type], ['Reference', tx.requestId, 'txid'], ['Date', fmtDate(tx.createdAt)], ['Direction', i.credit ? 'Credit' : 'Debit']]
-      .concat(isNum(tx.oldBalance) ? [['Balance Before', naira(tx.oldBalance), 'bal']] : [], isNum(tx.newBalance) ? [['Balance After', naira(tx.newBalance), 'bal']] : []),
-    details: i.details, pins: i.pins
+    status: tx.status, amount: tx.amount, type: tx.type, ref: tx.reference, note: 'Loading details...',
+    rows: [['Service', tx.category || TX_LABEL[tx.type] || tx.type], ['Reference', tx.reference, 'txid'], ['Date', fmtDate(tx.createdAt)], ['Direction', credit ? 'Credit' : 'Debit']],
+    details: [], pins: []
   });
+  loadTxDetail(ref).then(d => { if (recRef === ref) fillReceipt(detailReceipt(d)); })
+    .catch(e => { if (recRef === ref) { fillReceipt({ status: tx.status, amount: tx.amount, type: tx.type, ref: tx.reference, note: '', rows: [['Service', tx.category || TX_LABEL[tx.type] || tx.type], ['Reference', tx.reference, 'txid'], ['Date', fmtDate(tx.createdAt)], ['Direction', credit ? 'Credit' : 'Debit']], details: [], pins: [] }); toast('warn', 'Details', e.message === 'No connection' ? 'No connection. Could not load all the details.' : 'Could not load all the details. Open Transactions for the full receipt.'); } });
 }
 
 /* receipt: no download or share here (done on the transactions page) */
@@ -1702,7 +1775,7 @@ function celebrate() {
   };
   requestAnimationFrame(frame);
 }
-function showReceipt(o) {
+function fillReceipt(o) {
   const st = String(o.status || 'success').toLowerCase();
   const kind = st === 'success' ? 'ok' : st === 'pending' ? 'pending' : 'fail';
   $('#recRing').className = 'rec-ring ' + kind;
@@ -1725,10 +1798,11 @@ function showReceipt(o) {
     b.onclick = () => { copyText(b.dataset.pin, 'Copied'); b.classList.add('copied'); b.innerHTML = '<i class="fas fa-check"></i>'; setTimeout(() => { b.classList.remove('copied'); b.innerHTML = '<i class="fas fa-copy"></i>'; }, 1600); };
   });
   $('#recViewBtn').onclick = () => go(ROUTES.transactions + (o.ref ? '?ref=' + encodeURIComponent(o.ref) : ''));
-  Modal.open('receiptModal');
 }
+function showReceipt(o) { fillReceipt(o); Modal.open('receiptModal'); }
 /* after the receipt closes, offer fingerprint for purchases (once the PIN was typed and accepted) */
 Modal.hooks.receiptModal = function () {
+  recRef = null;
   const pin = S.offerPin, auto = !!S.autoBio;
   S.offerPin = null; S.autoBio = false;
   if (!pin || bioStatus() !== 'ok' || bioHas('transaction')) return;
