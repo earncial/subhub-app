@@ -12,7 +12,7 @@
 </head>
 <body>
 
-<header class="topbar">
+<header class="topbar" id="topbar">
   <button class="icon-btn" id="backBtn" aria-label="Back" data-ico="back"></button>
   <h1>Transactions</h1>
   <button class="icon-btn" id="exportBtn" aria-label="Download statement" data-ico="download"></button>
@@ -24,7 +24,7 @@
   <section class="card sum rise" id="sum" style="--d:60ms"></section>
 
   <div class="tools rise" style="--d:120ms">
-    <label class="search"><span data-ico="search"></span><input id="q" type="search" placeholder="Search reference, phone, meter or plan" autocomplete="off" enterkeyhint="search"><button class="clr" id="qClear" hidden aria-label="Clear search" data-ico="x"></button></label>
+    <label class="search"><span data-ico="search"></span><input id="q" type="search" placeholder="Search reference, phone, name, meter, plan or amount" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="clr" id="qClear" hidden aria-label="Clear search" data-ico="x"></button></label>
     <button class="fbtn" id="fBtn" aria-label="Filters"><span data-ico="filter"></span><span class="n" id="fCount" hidden>0</span></button>
   </div>
   <div class="chips rise" id="chips" style="--d:160ms"></div>
@@ -36,5 +36,6 @@
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script src="/assets/js/transactions.js"></script>
+<script src="/assets/js/logout.js"></script>
 </body>
 </html>
