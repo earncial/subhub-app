@@ -1,6 +1,28 @@
 (function () {
 'use strict';
 
+/* ---- older phones (Android 6, 7 ...) ----
+   Their WebView can be old. Small replacements here so one missing feature does not stop the whole page. */
+const APP_VERSION = '2.0.0';                               // shown at the bottom of the profile page
+const pad2 = n => (n < 10 ? '0' : '') + n;                 // instead of String.padStart
+const settle = list => Promise.all(list.map(p => Promise.resolve(p).then(     // instead of Promise.allSettled
+  value => ({ status: 'fulfilled', value: value }),
+  reason => ({ status: 'rejected', reason: reason })
+)));
+/* Flex "gap" (Chrome 84 and newer) is missing in old WebViews: the page adds the class "nogap" and the
+   CSS block for older phones uses margins instead. */
+(function () {
+  try {
+    const d = document.createElement('div');
+    d.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden';
+    d.appendChild(document.createElement('span')); d.appendChild(document.createElement('span'));
+    document.body.appendChild(d);
+    const ok = d.scrollHeight === 1;
+    document.body.removeChild(d);
+    if (!ok) document.documentElement.className += ' nogap';
+  } catch (e) {}
+})();
+
 /* ============================================================
    1. HELPERS + ICONS (all offline, no libraries)
 ============================================================ */
@@ -237,7 +259,6 @@ const Push = {
     } catch (e) { return ''; }
   }
 };
-const appVersion = () => { try { return window.AndroidApp && window.AndroidApp.getVersion ? String(window.AndroidApp.getVersion()) : ''; } catch (e) { return ''; } };
 
 /* what the screen shows (filled from the server) */
 const S = { user:null, settings:null, devices:[], sessions:[] };
@@ -264,9 +285,13 @@ function showProc(title, text){
 
 /* ---- requests, tokens, refresh, session expiry (same behaviour as the other pages) ---- */
 function timedFetch(url, init, ms) {
+  if (typeof AbortController === 'undefined') return fetch(url, init);          // old phone: no timeout, the request still works
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms);
-  return fetch(url, Object.assign({}, init, { signal: ctl.signal })).finally(() => clearTimeout(t));
+  return fetch(url, Object.assign({}, init, { signal: ctl.signal })).then(
+    r => { clearTimeout(t); return r; },
+    e => { clearTimeout(t); throw e; }
+  );
 }
 let sessionEnded = false;
 function endSession(title, message) {
@@ -550,8 +575,7 @@ function setAvatar(box, u){                           // initials first, then th
   if (c && c.src === src && c.data) { show(c.data); return; }
   (async () => {
     try {
-      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
-      const r = await fetch(src, { signal: ctl.signal }); clearTimeout(t);
+      const r = await timedFetch(src, {}, 30000);
       if (!r.ok) throw new Error('photo');
       const blob = await r.blob();
       if (blob.type.indexOf('image/') !== 0) throw new Error('photo');
@@ -703,7 +727,7 @@ function renderHelp(){
   $('legalList').innerHTML =
     linkRow(URLS.privacy, 't-gray', 'doc', 'Privacy policy', 'How we handle your data', false) +
     linkRow(URLS.terms, 't-gray', 'doc', 'Terms of use', 'Rules for using SubHub', false);
-  $('verLine').textContent = 'SubHub' + (appVersion() ? ' ' + appVersion() : '') + ' \u00B7 by Earncial Global';
+  $('verLine').textContent = 'SubHub ' + APP_VERSION + ' \u00B7 by Earncial Global';
 }
 
 /* ---------- "Also from SubHub" carousel ---------- */
@@ -725,7 +749,11 @@ function renderPromo(){
   const tr = $('promoTrack'), dots = [].slice.call($('promoDots').children);
   const idx = () => Math.max(0, Math.min(PROMOS.length - 1, Math.round(tr.scrollLeft / (tr.clientWidth + 12))));
   const mark = () => dots.forEach((d, i) => d.classList.toggle('on', i === idx()));
-  const go = i => tr.scrollTo({ left: i * (tr.clientWidth + 12), behavior:'smooth' });   // moves only the card strip, never the page
+  const go = i => {                                        // moves only the card strip, never the page
+    const left = i * (tr.clientWidth + 12);
+    if (tr.scrollTo) { try { tr.scrollTo({ left: left, behavior: 'smooth' }); return; } catch (e) {} }
+    tr.scrollLeft = left;                                   // old phone: no smooth scrolling
+  };
   tr.addEventListener('scroll', mark, { passive:true });
   tr.addEventListener('pointerdown', () => { promoPaused = true; });
   tr.addEventListener('pointerup', () => setTimeout(() => { promoPaused = false; }, 4000));
@@ -918,7 +946,7 @@ function changePin(){
 /* "Resend code in 3:00" line shared by the two code sheets. resendS = how long before a new code may be asked for. */
 function makeCooldown(res, isClosed, send, resendS){
   let timer = null;
-  const fmt = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+  const fmt = n => Math.floor(n / 60) + ':' + pad2(n % 60);
   const cd = {
     stop(){ clearInterval(timer); },
     start(secs){
@@ -1222,7 +1250,7 @@ window.SubHubBack = window.__subhubHandleBack;
 /* pull to refresh: data is replaced in place, the page never reloads */
 window.__subhubRefresh = function () {
   const busy = saveTimer || Object.keys(pending).length;
-  Promise.allSettled([API.profile(), busy ? Promise.resolve() : API.settings().then(x => { S.settings = x; view.settings = clone(x); lastGood = clone(x); }), API.sessions(), API.devices()])
+  settle([API.profile(), busy ? Promise.resolve() : API.settings().then(x => { S.settings = x; view.settings = clone(x); lastGood = clone(x); }), API.sessions(), API.devices()])
     .then(() => { if (S.user) renderAll(false); })
     .catch(() => {})
     .then(() => { try { if (window.AndroidApp && window.AndroidApp.refreshDone) window.AndroidApp.refreshDone(); } catch (e) {} });
@@ -1256,7 +1284,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 
 /* refresh only what is old, quietly, and redraw only if something changed */
 const inflight = {};
-function once(k, fn){ if (inflight[k]) return; inflight[k] = true; fn().catch(() => {}).finally(() => { inflight[k] = false; }); }
+function once(k, fn){ if (inflight[k]) return; inflight[k] = true; fn().catch(() => {}).then(() => { inflight[k] = false; }); }
 function revalidate(){
   if (!S.user) return;
   if (!fresh('user')) once('user', async () => {
@@ -1283,7 +1311,7 @@ window.addEventListener('pageshow', e => { if (e.persisted && S.user && pinReset
     S.user = cache.user.v; S.settings = normSettings(cache.settings.v);
     S.sessions = cache.sessions ? cache.sessions.v : []; S.devices = cache.devices ? sortDevices(cache.devices.v) : [];
   } else {                                                                    // first visit: load it
-    const res = await Promise.allSettled([API.profile(), API.settings(), API.sessions(), API.devices()]);
+    const res = await settle([API.profile(), API.settings(), API.sessions(), API.devices()]);
     if (res[0].status === 'rejected') return showLoadError(res[0].reason.message);
     if (res[1].status === 'rejected') return showLoadError(res[1].reason.message);
     S.settings = res[1].value;

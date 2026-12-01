@@ -1673,11 +1673,23 @@ function deliveryParts(d) {                                // PINs / token insid
   if (x && typeof x === 'object' && !Array.isArray(x)) Object.keys(x).forEach(k => { if (DELIVERY_SKIP.indexOf(k) < 0) rest[k] = x[k]; });
   return { pins: pins, rows: kvRows(rest) };
 }
+/* USSD may come as a text, a list, or objects like { label, code }. Only real text is shown, never "[object Object]".
+   To remove USSD from the receipt: delete this function and the line  ussdRows(d.ussd),  in detailReceipt. */
+function ussdRows(u) {
+  if (u == null || u === '') return [];
+  if (typeof u === 'string' || typeof u === 'number') return [['USSD code', String(u)]];
+  if (Array.isArray(u)) return u.reduce((a, x) => a.concat(ussdRows(x)), []);
+  if (typeof u === 'object') {
+    const pick = keys => keys.map(k => u[k]).find(v => (typeof v === 'string' || typeof v === 'number') && String(v).trim() !== '');
+    const code = pick(['code', 'ussd', 'dial', 'value', 'text']);
+    return code == null ? [] : [[pick(['label', 'title', 'name', 'description']) || 'USSD code', String(code)]];
+  }
+  return [];
+}
 function detailReceipt(d) {
   const credit = isCreditDir(d.direction, d.type), p = d.product || {}, dates = d.dates || {}, bal = d.balance || {};
   const net = p.network ? (netOf(p.network) ? netOf(p.network).name : p.network) : '';
   const nameLabel = { data: 'Plan', cable: 'Package', epin: 'Plan', exam: 'Exam' }[d.type] || 'Product';
-  const u = d.ussd, ussd = u == null ? '' : typeof u === 'string' ? u : Array.isArray(u) ? u.join(', ') : (u.code || u.value || '');
   const dl = deliveryParts(d);
   const rows = [['Service', d.category || TX_LABEL[d.type] || d.type], ['Reference', d.reference, 'txid'], ['Date', fmtDate(dates.createdAt)], ['Direction', credit ? 'Credit' : 'Debit']];
   if (dates.completedAt) rows.push(['Completed', fmtDate(dates.completedAt)]);
@@ -1686,7 +1698,7 @@ function detailReceipt(d) {
     net ? [['Network', net]] : [], p.name ? [[nameLabel, p.name]] : [], p.planType ? [['Plan type', p.planType]] : [], p.validity ? [['Validity', p.validity]] : [],
     p.quantity > 1 ? [['Quantity', p.quantity]] : [], kvRows(d.beneficiary), dl.rows,
     num(d.discount) > 0 ? [['Discount', naira(d.discount)]] : [], num(d.cashback) > 0 ? [['Cashback', naira(d.cashback)]] : [],
-    ussd ? [['USSD code', ussd]] : [], d.channel ? [['Channel', humanize(d.channel)]] : [],
+    ussdRows(d.ussd), d.channel ? [['Channel', humanize(d.channel)]] : [],
     d.refund && d.refund.refunded ? [['Refunded', d.refund.amountFormatted || naira(d.refund.amount)]] : []
   ).filter(r => r[1] != null && String(r[1]).trim() !== '');
   return { status: d.status, amount: d.amount, type: d.type, ref: d.reference, note: d.message || '', rows: rows, details: details, pins: dl.pins };

@@ -292,6 +292,26 @@ textarea.input{resize:none;min-height:96px;line-height:1.5}
 
 #secBanner:not(:empty){margin-bottom:12px}
 
+/* ---------- older Android (6, 7 ...) ---------- */
+.ov{top:0;right:0;bottom:0;left:0}
+.keypad{grid-gap:9px}
+@supports not (padding: max(1px, 2px)) { .topbar{padding:10px 14px} .toasts{top:12px} }
+@supports not (padding: env(safe-area-inset-top)) { .page{padding:6px 16px 40px} .sheet{padding:12px 22px 24px} }
+@supports not (background: color-mix(in srgb, red, blue)) { .topbar{background:var(--bg)} }
+@supports not (overflow-x: clip) { .page{overflow-x:hidden} }
+/* no flex gap: margins instead (the class "nogap" is added by profile.js) */
+.nogap .topbar>*+*,.nogap .row>*+*{margin-left:13px}
+.nogap .top-actions>*+*,.nogap .row-end>*+*,.nogap .steps>*+*{margin-left:8px}
+.nogap .chip>*+*,.nogap .strength>*+*,.nogap .seg>*+*,.nogap .promo-btn>*+*,.nogap .promo-dots>*+*,.nogap .save-pill>*+*{margin-left:6px}
+.nogap .banner>*+*,.nogap .vbox .top>*+*,.nogap .acc-h>*+*,.nogap .opt>*+*,.nogap .toast>*+*,.nogap .promo-track>*+*,.nogap .promo-head>*+*{margin-left:12px}
+.nogap .dp-boxes>*+*{margin-left:10px}
+.nogap .vbox>*+*{margin-top:12px}
+.nogap .stack>*+*,.nogap .toasts>*+*{margin-top:10px}
+.nogap .loader>*+*{margin-top:24px}
+.nogap .loader-text>*+*{margin-top:4px}
+.nogap .btn>span[data-ico]{margin-right:8px}
+.nogap .chip{margin:4px}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
   .rise{opacity:1}
@@ -349,7 +369,7 @@ textarea.input{resize:none;min-height:96px;line-height:1.5}
       <h2 class="sec">Sign in and purchases</h2>
       <div id="secBanner"></div>
       <div class="card" id="securityList"></div>
-      <p class="note">Your PIN and fingerprint is encrypted stay on your phone. We never see them.</p>
+      <p class="note">Your PIN and fingerprint are encrypted and stay on your phone. We never see them.</p>
     </div>
 
     <div class="screen" id="s-sessions" hidden>
