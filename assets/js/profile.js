@@ -55,7 +55,7 @@ const REFRESH_KEY = 'sh_refresh_token';
 const DEVICE_KEY = 'sh_device_id';     // the key app.js saves the install id under. It is sent as X-Device-Id so "This device" is marked
 const LOGIN_URL = '/index.html';
 const DASH_URL = '/app/index.html';
-const URLS = { root:'/', help:'/app/help.html', blog:'https://blog.subhub.ng', privacy:'/privacy', terms:'/terms', logo:'/logo.png' };
+const URLS = { root:'/', help:'https://subhub.ng/help.html', blog:'https://blog.subhub.ng', privacy:'https://subhub.ng/privacy', terms:'https://subhub.ng/terms', logo:'/logo.png' };
 const EP = {
   refresh: '/auth/refresh-token',
   me: '/profile/me',

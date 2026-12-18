@@ -282,16 +282,17 @@
     if (!uname) return;
     const text = inviteText(uname),
       A = window.AndroidShare;
-    try {
-      if (A && typeof A.shareText === 'function') {
-        A.shareText(text);
-        return;
+    /* The Android bridge methods can report typeof 'object' on some WebViews, so no typeof check:
+       call the method straight away and let try/catch move on when it does not exist. */
+    if (A) {
+      const names = ['shareText', 'share'];
+      for (let i = 0; i < names.length; i++) {
+        try {
+          A[names[i]](text);
+          return;
+        } catch (e) {}
       }
-      if (A && typeof A.share === 'function') {
-        A.share(text);
-        return;
-      }
-    } catch (e) {}
+    }
     if (navigator.share) {
       try {
         await navigator.share({

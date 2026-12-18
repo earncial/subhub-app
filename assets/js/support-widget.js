@@ -35,8 +35,6 @@
       number: '+2347040495661',
       message: 'Hey SubHub, I have saved your number, please save mine so I can view your WhatsApp status updates.'
     },
-    // support hours, Nigeria time (WAT = UTC+1). Outside these hours the widget says "We'll reply in the morning".
-    hours: { start: 8, end: 22 },
     displayNumber: '0704 049 5661',
     faqUrl: '/faq',
     social: {
@@ -52,7 +50,7 @@
     topics: [
       { id: 'pay',  label: 'Payment issue',     text: 'Hi SubHub, I made a payment / funded my wallet but it has not reflected.' },
       { id: 'data', label: 'Data / Airtime',    text: 'Hi SubHub, I bought data/airtime but I did not receive it.' },
-      { id: 'tx',   label: 'Failed transaction', text: 'Hi SubHub, my transaction failed or is still pending.' },
+      { id: 'tx',   label: 'Pending transaction', text: 'Hi SubHub, my transaction is still pending.' },
       { id: 'acct', label: 'Account / PIN',     text: 'Hi SubHub, I need help with my account / PIN / password.' },
       { id: 'other', label: 'Something else',   text: 'Hi SubHub Team, I need help with ....' }
     ]
@@ -93,7 +91,7 @@
   '#sh-sw button,#sh-sw a{font:inherit;color:inherit}' +
 
   /* floating button */
-  '#sh-fab{position:fixed;bottom:24px;' + SIDE + ':18px;z-index:99990;width:' + FAB_SIZE + 'px;height:' + FAB_SIZE + 'px;border-radius:50%;border:0;padding:0;cursor:grab;display:-webkit-flex;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,#00aaff,#0070cc);box-shadow:0 8px 22px rgba(0,120,200,.4);touch-action:none;outline:none;transition:transform .15s}' +
+  '#sh-fab{position:fixed;bottom:96px;' + SIDE + ':18px;z-index:99990;width:' + FAB_SIZE + 'px;height:' + FAB_SIZE + 'px;border-radius:50%;border:0;padding:0;cursor:grab;display:-webkit-flex;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,#00aaff,#0070cc);box-shadow:0 8px 22px rgba(0,120,200,.4);touch-action:none;outline:none;transition:transform .15s}' +
   '#sh-fab.pressed{transform:scale(.93)}#sh-fab.dragging{cursor:grabbing}' +
   '#sh-fab:before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;border-radius:50%;animation:shPulse 2.8s ease-out infinite;pointer-events:none}' +
   '#sh-fab.open:before,#sh-fab.dragging:before{animation:none}' +
@@ -165,11 +163,6 @@
   '.sh-toast.show{opacity:1}';
 
   // ── helpers ───────────────────────────────────────────────────
-  function isOnline() {
-    var h = (new Date().getUTCHours() + 1) % 24;          // Nigeria time
-    return h >= CONFIG.hours.start && h < CONFIG.hours.end;
-  }
-  function pad12(h) { var s = h >= 12 ? 'pm' : 'am'; h = h % 12; if (h === 0) h = 12; return h + s; }
   function ctxText() {
     var c = window.SubHubSupportContext, out = '';
     if (c && c.username) out += '\n\nUsername: ' + c.username;
@@ -182,7 +175,6 @@
     return '<a class="sh-tile" href="' + url + '" target="_blank" rel="noopener"><div class="sh-tile-i ' + cls + '">' + icon + '</div><b>' + name + '</b><span>' + handle + '</span></a>';
   }
   function buildHTML() {
-    var online = isOnline();
     var chips = '';
     for (var i = 0; i < CONFIG.topics.length; i++) {
       chips += '<button type="button" class="sh-chip" data-topic="' + CONFIG.topics[i].id + '">' + CONFIG.topics[i].label + '</button>';
@@ -191,18 +183,18 @@
     return '' +
     '<div id="sh-ov"></div>' +
     '<div id="sh-sheet" role="dialog" aria-modal="true" aria-label="SubHub Support" tabindex="-1">' +
-      '<div class="sh-head' + (online ? '' : ' sh-off') + '">' +
+      '<div class="sh-head">' +
         '<span class="sh-grab"></span>' +
         '<button type="button" class="sh-x" id="sh-x" aria-label="Close">' + ICONS.close + '</button>' +
         '<div class="sh-hrow"><div class="sh-av">' + ICONS.headset + '</div><div>' +
           '<div class="sh-ht">SubHub Support</div>' +
-          '<div class="sh-hs"><span class="sh-dot"></span><span id="sh-status">' + (online ? 'Online now, we reply within minutes' : 'Offline, we reply from ' + pad12(CONFIG.hours.start)) + '</span></div>' +
+          '<div class="sh-hs"><span class="sh-dot"></span><span id="sh-status">' + 'Chat with us now' + '</span></div>' +
         '</div></div>' +
         '<div class="sh-tag">Need help with a transaction, wallet or account? Pick a topic below and we will get on it.</div>' +
       '</div>' +
       '<div class="sh-body">' +
         '<div class="sh-sec"><div class="sh-lab">What do you need help with?</div><div class="sh-chips">' + chips + '</div></div>' +
-        '<a id="sh-chat" class="sh-chat" href="#" target="_blank" rel="noopener"><div class="sh-chat-i">' + ICONS.whatsapp + '</div><div class="sh-chat-t"><b>Chat on WhatsApp</b><span>' + (online ? 'Fastest way to get help' : 'Leave a message, we will reply in the morning') + '</span></div>' + ICONS.arrow + '</a>' +
+        '<a id="sh-chat" class="sh-chat" href="#" target="_blank" rel="noopener"><div class="sh-chat-i">' + ICONS.whatsapp + '</div><div class="sh-chat-t"><b>Chat on WhatsApp</b><span>' + 'Fastest way to get help' + '</span></div>' + ICONS.arrow + '</a>' +
         '<button type="button" class="sh-row" id="sh-copy"><span class="sh-row-i">' + ICONS.copy + '</span><span class="sh-row-t"><b>Copy support number</b><span>' + CONFIG.displayNumber + '</span></span></button>' +
         '<a class="sh-row" href="' + CONFIG.faqUrl + '"><span class="sh-row-i">' + ICONS.help + '</span><span class="sh-row-t"><b>Read the FAQ</b><span>Quick answers to common questions</span></span><span class="sh-row-a">' + ICONS.arrow + '</span></a>' +
         '<a class="sh-row" id="sh-save" href="#" target="_blank" rel="noopener"><span class="sh-row-i">' + ICONS.bookmark + '</span><span class="sh-row-t"><b>Save our number</b><span>See our WhatsApp status updates and promos</span></span></a>' +
@@ -216,10 +208,10 @@
           tile('c-yt', ICONS.youtube, 'YouTube', '@subhubng', S.youtube) +
         '</div></div>' +
       '</div>' +
-      '<div class="sh-foot">Support hours: ' + pad12(CONFIG.hours.start) + ' to ' + pad12(CONFIG.hours.end) + ' daily &middot; Powered by <b>SubHub</b></div>' +
+      '<div class="sh-foot">Powered by <b>SubHub</b></div>' +
       '<div class="sh-toast" id="sh-toast"></div>' +
     '</div>' +
-    '<button type="button" id="sh-fab" class="' + (online ? '' : 'off') + '" aria-label="Open support" aria-expanded="false" aria-haspopup="dialog">' +
+    '<button type="button" id="sh-fab" aria-label="Open support" aria-expanded="false" aria-haspopup="dialog">' +
       '<span class="shf shf-o">' + ICONS.chat + '</span><span class="shf shf-c">' + ICONS.fabClose + '</span><span class="shf-dot"></span>' +
     '</button>';
   }
@@ -282,14 +274,6 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(num).then(ok, legacy); else legacy();
     });
 
-    // keep the status right if the page stays open for hours
-    setInterval(function () {
-      var on = isOnline();
-      var head = sheet.querySelector('.sh-head');
-      if (on) { head.classList.remove('sh-off'); fab.classList.remove('off'); } else { head.classList.add('sh-off'); fab.classList.add('off'); }
-      $('sh-status').textContent = on ? 'Online now, we reply within minutes' : 'Offline, we reply from ' + pad12(CONFIG.hours.start);
-    }, 60000);
-
     // open / close
     function isOpen() { return sheet.classList.contains('show'); }
     function openW() {
@@ -313,6 +297,25 @@
       }
     });
     window.SubHubSupport = { open: openW, close: closeW, toggle: toggleW, isOpen: isOpen };
+
+    // Android back button: the native app calls window.__subhubHandleBack() first (same as app.js).
+    // true = something was closed, the app must not go back. We close the support sheet first,
+    // then pass the call to the page's own handler (app.js), whichever loaded first.
+    (function hookBack() {
+      var prev = typeof window.__subhubHandleBack === 'function' ? window.__subhubHandleBack : null;
+      function wrapped() {
+        if (isOpen()) { closeW(); return true; }
+        if (prev && prev !== wrapped) { try { return prev.apply(this, arguments); } catch (e) { return false; } }
+        return false;
+      }
+      try {
+        Object.defineProperty(window, '__subhubHandleBack', {
+          configurable: true,
+          get: function () { return wrapped; },
+          set: function (fn) { prev = typeof fn === 'function' && fn !== wrapped ? fn : null; }
+        });
+      } catch (e) { window.__subhubHandleBack = wrapped; }
+    })();
 
     // draggable button
     var drag = null;

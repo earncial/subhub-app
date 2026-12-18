@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Page not found | SubHub</title>
+<title>Page not found • SubHub</title>
 <meta name="robots" content="noindex" />
 <script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('sh_dark') === '1' ? 'dark' : 'light'); } catch (e) {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,6 +15,17 @@
 *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
 :root,[data-theme="light"]{--brand:#00aaff;--brand-dark:#0070cc;--brand-dim:rgba(0,170,255,.12);--bg:#f3f8ff;--surface:#fff;--surface2:#f7faff;--border:rgba(0,100,200,.14);--text:#0d1a2e;--sub:#4d6480;--muted:#8096b8;--shadow:rgba(0,80,180,.10);--warn:#f59e0b;--warn-bg:rgba(245,158,11,.10)}
 [data-theme="dark"]{--bg:#080c12;--surface:#111820;--surface2:#161e2a;--border:rgba(255,255,255,.09);--text:#eef2ff;--sub:#8fa0bf;--muted:#7080a0;--shadow:rgba(0,0,0,.55);--warn-bg:rgba(245,158,11,.12)}
+*{
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+}
+input,textarea,[contenteditable="true"]{
+  -webkit-user-select:text;
+  user-select:text;
+  -webkit-touch-callout:default;
+}
 html{font-size:16px;scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{font-family:'Sora',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;-webkit-tap-highlight-color:transparent;transition:background .2s,color .2s}
 a{color:var(--brand);text-decoration:none;font-weight:600}
@@ -25,7 +36,7 @@ button{font:inherit;color:inherit}
 .top-in{max-width:760px;margin:0 auto;padding:10px 14px;display:-webkit-flex;display:flex;align-items:center;justify-content:space-between}
 .back,.theme{width:42px;height:42px;border-radius:50%;border:1.5px solid var(--border);background:var(--surface2);color:var(--sub);display:-webkit-flex;display:flex;align-items:center;justify-content:center;cursor:pointer;text-decoration:none}
 .back:active,.theme:active{background:var(--brand-dim);color:var(--brand)}
-.top-t{display:-webkit-flex;display:flex;align-items:center;font-weight:800;font-size:1.55rem;letter-spacing:-.5px;line-height:1}.top-t span{color:var(--brand)}.top-t img{width:34px;height:34px;margin-right:9px;border-radius:9px;object-fit:contain}
+.top-t{display:-webkit-flex;display:flex;align-items:center;font-weight:800;font-size:1.55rem;letter-spacing:-.5px;line-height:1}.top-t span{color:var(--brand)}.top-t img{width:50px;height:50px;margin-right:9px;border-radius:9px;object-fit:contain}
 .ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .theme .moon{display:block}.theme .sun{display:none}[data-theme="dark"] .theme .moon{display:none}[data-theme="dark"] .theme .sun{display:block}
 
@@ -116,8 +127,8 @@ button{font:inherit;color:inherit}
 <main class="nf">
   <section class="card404">
     <div class="big">4<svg viewBox="0 0 24 24" fill="none" stroke="#00aaff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1.2" fill="#00aaff"/><path d="M3 3l18 18" stroke="#ff5a6a"/></svg>4</div>
-    <h1>This page took a wrong route</h1>
-    <p>The page you are looking for does not exist, was moved, or the link is not correct. Your money and account are safe.</p>
+    <h1>This page isn't found!</h1>
+    <p>The page you are looking for does not exist or the link is not correct. Your money and account are safe.</p>
     <span class="path" id="path"></span>
     <div class="acts">
       <a class="btn p" href="/">Go to SubHub</a>
@@ -125,7 +136,7 @@ button{font:inherit;color:inherit}
     </div>
     <div class="lab">Or try one of these</div>
     <div class="quick">
-      <a href="/">Login</a><a href="/faq">FAQ</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="https://wa.me/2347040495661?text=Hi%20SubHub%20Team%2C%20I%20need%20help%20with%20....">Contact support</a>
+      <a href="/">Login</a><a href="https://subhub.ng/faq">FAQ</a><a href="https://subhub.ng/terms">Terms of Service</a><a href="https://subhub.ng/privacy">Privacy Policy</a><a href="https://wa.me/2347040495661?text=Hi%20SubHub%20Team%2C%20I%20need%20help%20with%20....">Contact support</a>
     </div>
   </section>
   <p class="hint">Still lost? Message us on WhatsApp or email <b>support@subhub.ng</b>.</p>
@@ -152,5 +163,6 @@ button{font:inherit;color:inherit}
   });
 })();
 </script>
+<script src="/assets/js/support-widget.js" data-position="right"></script>
 </body>
 </html>
