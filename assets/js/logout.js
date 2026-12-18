@@ -26,7 +26,7 @@
 /* ---- settings (change here only) ---- */
 const LOGIN_URL   = '/';          // index.html = login page
 const MAX_WAIT_MS = 1500;         // never keep the user waiting longer than this
-const FALLBACK_API = 'https://subhub-sandbox.onrender.com/api';
+const FALLBACK_API = 'https://api.subhub.ng/api';
 const ACCESS_KEYS  = ['sh_access_token', 'accessToken'];     // first one that has a value is used
 const REFRESH_KEYS = ['sh_refresh_token', 'refreshToken'];
 

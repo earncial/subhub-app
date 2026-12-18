@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Terms of Service | SubHub</title>
+<meta name="description" content="The terms that apply when you use SubHub for data, airtime, bills, wallet funding and transfers." />
+<script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('sh_dark') === '1' ? 'dark' : 'light'); } catch (e) {}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="icon" href="/logo.png" />
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root,[data-theme="light"]{--brand:#00aaff;--brand-dark:#0070cc;--brand-dim:rgba(0,170,255,.12);--bg:#f3f8ff;--surface:#fff;--surface2:#f7faff;--border:rgba(0,100,200,.14);--text:#0d1a2e;--sub:#4d6480;--muted:#8096b8;--shadow:rgba(0,80,180,.10);--warn:#f59e0b;--warn-bg:rgba(245,158,11,.10)}
+[data-theme="dark"]{--bg:#080c12;--surface:#111820;--surface2:#161e2a;--border:rgba(255,255,255,.09);--text:#eef2ff;--sub:#8fa0bf;--muted:#7080a0;--shadow:rgba(0,0,0,.55);--warn-bg:rgba(245,158,11,.12)}
+html{font-size:16px;scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{font-family:'Sora',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;-webkit-tap-highlight-color:transparent;transition:background .2s,color .2s}
+a{color:var(--brand);text-decoration:none;font-weight:600}
+button{font:inherit;color:inherit}
+
+/* top bar */
+.top{position:-webkit-sticky;position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1.5px solid var(--border);padding-top:env(safe-area-inset-top)}
+.top-in{max-width:760px;margin:0 auto;padding:10px 14px;display:-webkit-flex;display:flex;align-items:center;justify-content:space-between}
+.back,.theme{width:42px;height:42px;border-radius:50%;border:1.5px solid var(--border);background:var(--surface2);color:var(--sub);display:-webkit-flex;display:flex;align-items:center;justify-content:center;cursor:pointer;text-decoration:none}
+.back:active,.theme:active{background:var(--brand-dim);color:var(--brand)}
+.top-t{display:-webkit-flex;display:flex;align-items:center;font-weight:800;font-size:1.55rem;letter-spacing:-.5px;line-height:1}.top-t span{color:var(--brand)}.top-t img{width:34px;height:34px;margin-right:9px;border-radius:9px;object-fit:contain}
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.theme .moon{display:block}.theme .sun{display:none}[data-theme="dark"] .theme .moon{display:none}[data-theme="dark"] .theme .sun{display:block}
+
+/* table of contents chips */
+.toc{background:var(--surface);border-bottom:1.5px solid var(--border)}
+.toc-in{max-width:760px;margin:0 auto;padding:10px 14px;white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.toc-in::-webkit-scrollbar{display:none}
+.toc a{display:inline-block;margin-right:8px;padding:7px 13px;border-radius:999px;border:1.5px solid var(--border);background:var(--surface2);color:var(--sub);font-size:.76rem;font-weight:600}
+.toc a.on{background:var(--brand-dim);border-color:var(--brand);color:var(--brand)}
+
+.wrap{max-width:760px;margin:0 auto;padding:18px 10px 30px}
+
+/* hero */
+.hero{position:relative;overflow:hidden;border-radius:24px;padding:26px 22px;color:#fff;background:linear-gradient(135deg,#00aaff 0%,#0070cc 100%);box-shadow:0 18px 40px rgba(0,112,204,.28);margin-bottom:14px}
+.hero:after{content:"";position:absolute;right:-50px;top:-50px;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.10)}
+.hero h1{position:relative;z-index:1;font-size:1.65rem;font-weight:800;letter-spacing:-.5px;line-height:1.2}
+.hero p{position:relative;z-index:1;margin-top:8px;font-size:.86rem;opacity:.95;max-width:520px}
+.badges{position:relative;z-index:1;margin-top:16px}
+.badge{display:inline-block;margin:0 8px 8px 0;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3);font-size:.72rem;font-weight:700}
+
+/* summary */
+.sum{border-radius:20px;border:1.5px solid var(--border);background:var(--surface);padding:18px;margin-bottom:14px;box-shadow:0 8px 24px var(--shadow)}
+.sum h2{font-size:.78rem;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--brand);margin-bottom:10px}
+.sum li{list-style:none;position:relative;padding-left:26px;margin-bottom:8px;font-size:.88rem;color:var(--sub)}
+.sum li:before{content:"";position:absolute;left:2px;top:.55em;width:12px;height:7px;border-left:2.5px solid var(--brand);border-bottom:2.5px solid var(--brand);-webkit-transform:rotate(-45deg) translateY(-50%);transform:rotate(-45deg) translateY(-50%)}
+.sum b{color:var(--text)}
+
+/* sections */
+.sec{scroll-margin-top:120px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface);padding:20px 18px;margin-bottom:12px}
+.sec h2{display:-webkit-flex;display:flex;align-items:center;font-size:1.05rem;font-weight:800;letter-spacing:-.2px;margin-bottom:12px;line-height:1.3}
+.num{flex:none;width:32px;height:32px;border-radius:10px;margin-right:12px;background:var(--brand-dim);color:var(--brand);font-size:.85rem;font-weight:800;display:-webkit-flex;display:flex;align-items:center;justify-content:center}
+.sec p{font-size:.9rem;color:var(--sub);margin-bottom:10px}
+.sec p:last-child{margin-bottom:0}
+.sec ul{margin:4px 0 10px 0;padding-left:0}
+.sec li{list-style:none;position:relative;padding-left:20px;margin-bottom:7px;font-size:.9rem;color:var(--sub)}
+.sec li:before{content:"";position:absolute;left:3px;top:.72em;width:7px;height:7px;border-radius:50%;background:var(--brand)}
+.sec b,.sec strong{color:var(--text);font-weight:700}
+.note{margin:12px 0 4px;padding:13px 14px;border-radius:14px;background:var(--warn-bg);border:1.5px solid rgba(245,158,11,.35);font-size:.84rem;color:var(--text)}
+.note b{color:var(--warn)}
+
+/* contact */
+.contact{display:-webkit-flex;display:flex;flex-wrap:wrap;margin:10px -4px 0}
+.contact a{margin:4px;padding:11px 16px;border-radius:999px;border:1.5px solid var(--border);background:var(--surface2);font-size:.82rem}
+.contact a.main{background:linear-gradient(135deg,#00aaff,#0070cc);border-color:transparent;color:#fff}
+
+/* footer */
+.foot{padding:10px 10px 84px;text-align:center;font-size:.74rem;color:var(--muted);line-height:1.8}
+.foot b{color:var(--text)}
+.foot .links a{display:inline-block;margin:4px 3px;padding:7px 12px;border-radius:999px;border:1.5px solid var(--border);background:var(--surface2);color:var(--sub);font-weight:600}
+
+/* back to top */
+.up{position:fixed;right:16px;bottom:90px;z-index:40;width:44px;height:44px;border-radius:50%;border:0;background:linear-gradient(135deg,#00aaff,#0070cc);color:#fff;display:none;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,112,204,.4);cursor:pointer}
+.up.show{display:-webkit-flex;display:flex}
+@media (min-width:640px){.wrap{padding:26px 14px 40px}.hero{padding:34px 30px}.hero h1{font-size:2rem}.sec{padding:24px 26px}}
+@media print{.top,.toc,.up{display:none}body{background:#fff;color:#000}.sec,.sum{border:0;box-shadow:none;page-break-inside:avoid}}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="top-in">
+  <a class="back" href="javascript:history.length>1?history.back():location.href='/'" aria-label="Back"><svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></a>
+  <div class="top-t"><img src="/logo.png" alt="" onerror="this.style.display='none'" /><div>Sub<span>Hub</span></div></div>
+  <button class="theme" id="themeBtn" type="button" aria-label="Switch theme">
+    <svg class="ico moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <svg class="ico sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
+</div></header>
+
+<nav class="toc"><div class="toc-in" id="toc"></div></nav>
+
+<main class="wrap">
+
+  <section class="hero">
+    <h1>Terms of Service</h1>
+    <p>Please read these terms before you use SubHub. They explain how our services work, what we expect from you and what you can expect from us.</p>
+    <div class="badges"><span class="badge">Last updated: 26 November 2026</span><span class="badge">Version 2.1</span><span class="badge">Effective immediately</span></div>
+  </section>
+
+  <section class="sum">
+    <h2>The short version</h2>
+    <ul>
+      <li>Joining is <b>free</b>. You must be <b>10 or older</b> and give us true information.</li>
+      <li>Your <b>wallet, PIN and password</b> are yours to protect. Never share them with anyone, including people who say they work for SubHub.</li>
+      <li>Check the <b>number and amount</b> before you pay. Airtime and data sent to a wrong number cannot be taken back.</li>
+      <li>If a purchase <b>fails</b>, the refund is <b>automatic</b>. A slow purchase usually means <b>SubHub Engine</b> is switching routes to deliver it.</li>
+      <li>We may suspend accounts used for <b>fraud or abuse</b>. We do <b>not</b> share your data with advertisers.</li>
+    </ul>
+  </section>
+
+  <article id="doc">
+
+  <section class="sec" id="s1" data-title="About us">
+    <h2><span class="num"></span>About SubHub and these terms</h2>
+    <p>SubHub (&ldquo;SubHub&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;) is a digital services platform operated by <b>Earncial Global</b> in Nigeria, available at <b>subhub.ng</b> (our older address, subhub.com.ng, redirects there) and through our mobile app. We let you buy mobile data, airtime, pay bills and buy exam PINs, fund a wallet, and transfer money to other SubHub users.</p>
+    <p>You agree to these Terms of Service and to our <a href="/privacy">Privacy Policy</a> automatically when you create an account or use any SubHub service. If you do not agree, please do not use SubHub.</p>
+  </section>
+
+  <section class="sec" id="s2" data-title="Our platforms">
+    <h2><span class="num"></span>The SubHub family of platforms</h2>
+    <p>SubHub is made up of separate platforms. Each one has its own purpose, and some have their own terms.</p>
+    <ul>
+      <li><b>SubHub</b> (this app and website): for everyday users, and for people who sell data and airtime from their shop or phone. Shop owners and small vendors get good prices here through our account levels (section 4).</li>
+      <li><b>SubHub Reseller:</b> for anyone who wants to start a VTU business without building a website or app, and without any programming knowledge. A reseller can get a white-label website with their own brand and custom domain, depending on their plan. SubHub takes care of everything behind the scenes so the reseller can focus on marketing and customers. Reseller has its own terms at <a href="https://reseller.subhub.ng/terms">reseller.subhub.ng/terms</a>.</li>
+      <li><b>SubHub Developer:</b> a separate platform for developers and businesses that want to use our API to power their own app or website. Its rules are at <a href="https://developer.subhub.ng/terms">developer.subhub.ng/terms</a>.</li>
+    </ul>
+    <p>These terms cover the SubHub app and website only. If you use Reseller or Developer, their terms apply to that service, in addition to anything here that is relevant to you.</p>
+  </section>
+
+  <section class="sec" id="s3" data-title="Your account">
+    <h2><span class="num"></span>Your account</h2>
+    <p>Joining and using SubHub is free. To use it you must:</p>
+    <ul>
+      <li>be at least 10 years old. If you are under 18, you confirm that a parent or guardian knows that you use SubHub;</li>
+      <li>give correct, complete and current information when you register (name, phone number, email);</li>
+      <li>keep one account only. Duplicate accounts may be merged or closed.</li>
+    </ul>
+    <p>You are responsible for everything that happens under your account. Keep your password, transaction PIN, verification codes and your unlocked phone safe. If you think someone else has access, change your credentials and contact support immediately.</p>
+    <div class="note"><b>Important:</b> SubHub staff will never ask for your PIN, password or verification code. Anyone who does is trying to defraud you.</div>
+  </section>
+
+  <section class="sec" id="s4" data-title="Account levels">
+    <h2><span class="num"></span>Account levels and prices</h2>
+    <p>Every SubHub account has a level: <b>Bronze, Silver, Gold</b> or <b>Platinum</b>. Our prices depend on your level, and higher levels get better prices and bigger discounts.</p>
+    <ul>
+      <li>As you stay active on SubHub, we may move your account up to a higher level so you enjoy more discount.</li>
+      <li>The levels, what each one requires and the prices that go with them are shown in the app and may change from time to time.</li>
+      <li>We decide when an account moves between levels, and we may review a level if we find abuse or fake activity.</li>
+    </ul>
+    <p>The price shown to you at confirmation is the price for your current level.</p>
+  </section>
+
+  <section class="sec" id="s5" data-title="Services">
+    <h2><span class="num"></span>Our services</h2>
+    <p>SubHub provides, and may change from time to time:</p>
+    <ul>
+      <li>mobile data and airtime on supported networks;</li>
+      <li>bill payments, such as electricity and cable TV, and exam PINs, as shown in the app;</li>
+      <li>a SubHub wallet, funded by bank transfer to your dedicated account number or other methods we offer;</li>
+      <li>wallet-to-wallet transfers between SubHub users.</li>
+    </ul>
+    <p>We depend on mobile networks, banks, payment processors and other providers. We do not control them, and a service may sometimes be slow or unavailable because of them. We will work to fix any problem quickly.</p>
+  </section>
+
+  <section class="sec" id="s6" data-title="SubHub Engine">
+    <h2><span class="num"></span>SubHub Engine and why a purchase can take longer</h2>
+    <p>Every SubHub platform is powered by <b>SubHub Engine</b>, our own private system. The Engine does not depend on one provider. It routes each order through multiple providers, SIM servers and other delivery methods, and picks the one that can deliver your service safely.</p>
+    <p>If a purchase takes longer than usual, it normally means the Engine is switching to another route to get your service delivered, instead of failing it straight away as platforms that depend on a single provider often do.</p>
+    <ul>
+      <li>Please be patient and do not repeat the same purchase while the status is pending, because you could pay twice.</li>
+      <li>If the Engine cannot deliver the service on any route, the transaction fails and your money returns to your wallet automatically.</li>
+    </ul>
+  </section>
+
+  <section class="sec" id="s7" data-title="Wallet">
+    <h2><span class="num"></span>Wallet and funding</h2>
+    <p>Money in your wallet is held for you to spend on SubHub services. It is not a bank account, earns no interest and is not covered by any deposit insurance scheme.</p>
+    <ul>
+      <li><b>Funding:</b> transfers to your dedicated account number are credited after the payment provider confirms them. Any fee is shown before or at funding.</li>
+      <li><b>Wrong or unconfirmed transfers:</b> if you send money to the wrong account, that is between you and your bank. If you sent money to your SubHub account number and it has not reflected, send us the receipt and we will help trace it.</li>
+      <li><b>Wallet transfers:</b> verify the recipient&rsquo;s name before you confirm. A completed transfer to another user cannot be reversed by us without that user&rsquo;s agreement or a valid legal order.</li>
+      <li><b>Limits:</b> we may set transaction and wallet limits and verification requirements to keep the platform safe and to follow the law.</li>
+    </ul>
+  </section>
+
+  <section class="sec" id="s8" data-title="Orders & refunds">
+    <h2><span class="num"></span>Orders, prices and refunds</h2>
+    <p>Prices are shown in naira before you confirm, and we may change them at any time. The price you see at confirmation is the price you pay.</p>
+    <ul>
+      <li><b>Check before you pay.</b> You are responsible for the correct phone number, meter or smartcard number, network, plan and amount.</li>
+      <li><b>Wrong number or network:</b> once a service is delivered to the number you entered, we cannot reverse it.</li>
+      <li><b>Failed purchases:</b> refunds for failed transactions are automatic. The amount goes back to your wallet, usually immediately, and sometimes after the provider confirms the failure.</li>
+      <li><b>Exam PINs and tokens:</b> once a PIN or token has been delivered to you, it cannot be refunded or exchanged. Keep it safe and do not share it.</li>
+      <li><b>Disputes:</b> contact support with the transaction reference and, where useful, a receipt or screenshot. You can raise a dispute with us at any time.</li>
+    </ul>
+    <p>Delivered airtime, data, tokens and PINs are non-refundable.</p>
+  </section>
+
+  <section class="sec" id="s9" data-title="Security">
+    <h2><span class="num"></span>PIN, biometrics and security</h2>
+    <p>You may protect transactions with a PIN and, on supported devices, fingerprint or face unlock. Anyone who passes these checks on your device is treated as you. Do not enable biometrics on a phone where other people&rsquo;s fingerprints or faces are registered.</p>
+    <p>We may ask for extra verification, delay a transaction or block it if we suspect fraud, an error or a security risk.</p>
+  </section>
+
+  <section class="sec" id="s10" data-title="Acceptable use">
+    <h2><span class="num"></span>What you must not do</h2>
+    <ul>
+      <li>use SubHub for fraud, money laundering, terrorism financing or any other illegal purpose;</li>
+      <li>use stolen cards, accounts or other people&rsquo;s details, or let someone else use your account;</li>
+      <li>hack, probe, overload or reverse engineer our systems, apps, Engine or APIs;</li>
+      <li>abuse promotions, referrals or bonuses, for example with fake or duplicate accounts, or create fake activity to move to a higher account level;</li>
+      <li>use SubHub to harass, mislead or harm anyone.</li>
+    </ul>
+    <p>If you do, we may reverse transactions, freeze funds while we investigate, suspend or close your account, and report the matter to the police or other authorities. Abuse of the platform is a reason for suspension.</p>
+  </section>
+
+  <section class="sec" id="s11" data-title="Privacy">
+    <h2><span class="num"></span>Your information</h2>
+    <p>We collect and use personal information as described in our <a href="/privacy">Privacy Policy</a>, including to verify your identity, process transactions, prevent fraud and meet legal duties. We do not share your data with advertisers. We may share it with providers who help us deliver the service, and with regulators or law enforcement when the law requires.</p>
+  </section>
+
+  <section class="sec" id="s12" data-title="Suspension">
+    <h2><span class="num"></span>Suspension and closing your account</h2>
+    <p>You may stop using SubHub at any time. To close your account, spend or withdraw your wallet balance and contact support.</p>
+    <p>We may suspend, limit or close an account, with or without notice, if we believe you broke these terms, if the law requires it, or to protect you, other users or SubHub. Where possible and lawful we will tell you why and return any balance that is rightfully yours.</p>
+  </section>
+
+  <section class="sec" id="s13" data-title="Liability">
+    <h2><span class="num"></span>Our responsibility</h2>
+    <p>We work hard to keep SubHub reliable, but we provide the service &ldquo;as is&rdquo; and &ldquo;as available&rdquo;. We are not responsible for losses caused by:</p>
+    <ul>
+      <li>wrong details you entered, or someone using your credentials because they were not kept safe;</li>
+      <li>delays, outages or errors of networks, banks, payment processors or other third parties;</li>
+      <li>events outside our reasonable control, such as power or internet failure, strikes or government action.</li>
+    </ul>
+    <p>To the extent the law allows, our total liability for a claim is limited to the amount of the transaction that gave rise to it. Nothing in these terms limits liability that cannot lawfully be limited.</p>
+  </section>
+
+  <section class="sec" id="s14" data-title="Changes">
+    <h2><span class="num"></span>Changes to these terms</h2>
+    <p>We may update these terms when our services or the law change. We will post the new version here with a new date and version number, and tell you in the app or by email about important changes. If you keep using SubHub after the change takes effect, you accept the updated terms.</p>
+  </section>
+
+  <section class="sec" id="s15" data-title="Law">
+    <h2><span class="num"></span>Governing law and disputes</h2>
+    <p>These terms are governed by the laws of the Federal Republic of Nigeria. Please contact support first so we can try to settle any complaint informally. If we cannot, the courts of Nigeria have jurisdiction, unless the law gives you a right to go elsewhere.</p>
+  </section>
+
+  <section class="sec" id="s16" data-title="Contact">
+    <h2><span class="num"></span>Contact us</h2>
+    <p>Need help with a transaction or your account? Contact support. For general enquiries, partnerships and business, use our info address. We aim to respond within 24 hours.</p>
+    <div class="contact">
+      <a class="main" href="mailto:support@subhub.ng">support@subhub.ng</a>
+      <a href="https://wa.me/2347040495661?text=Hi%20SubHub%20Team%2C%20I%20need%20help%20with%20....">WhatsApp: 0704 049 5661</a>
+      <a href="mailto:info@subhub.ng">info@subhub.ng</a>
+      <a href="/faq">Read the FAQ</a>
+    </div>
+  </section>
+
+  </article>
+
+  <footer class="foot">
+    <p><b>SubHub</b>. A product of <b>Earncial Global</b>.</p><p>Powered by <b>SubHub Engine</b></p>
+    <p>&copy; <span id="yr">2026</span> All rights reserved.</p>
+    <p class="links"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="/faq">FAQ</a></p>
+  </footer>
+</main>
+
+<button class="up" id="up" type="button" aria-label="Back to top"><svg class="ico" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button>
+
+<script>
+(function () {
+  var secs = document.querySelectorAll('.sec'), toc = document.getElementById('toc'), i, a;
+  for (i = 0; i < secs.length; i++) {
+    secs[i].querySelector('.num').textContent = i + 1;
+    a = document.createElement('a'); a.href = '#' + secs[i].id; a.textContent = (i + 1) + '. ' + secs[i].getAttribute('data-title'); a.setAttribute('data-id', secs[i].id);
+    toc.appendChild(a);
+  }
+  var links = toc.querySelectorAll('a');
+  document.getElementById('yr').textContent = new Date().getFullYear();
+
+  document.getElementById('themeBtn').addEventListener('click', function () {
+    var dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    try { localStorage.setItem('sh_dark', dark ? '1' : '0'); } catch (e) {}
+  });
+
+  var up = document.getElementById('up');
+  up.addEventListener('click', function () { window.scrollTo(0, 0); });
+
+  var ticking = false;
+  function onScroll() {
+    var y = window.pageYOffset || document.documentElement.scrollTop, cur = secs[0].id, k, on;
+    up.className = 'up' + (y > 500 ? ' show' : '');
+    for (k = 0; k < secs.length; k++) { if (secs[k].getBoundingClientRect().top < 150) cur = secs[k].id; }
+    for (k = 0; k < links.length; k++) {
+      on = links[k].getAttribute('data-id') === cur;
+      if (on && links[k].className.indexOf('on') < 0) {
+        links[k].className = 'on';
+        toc.scrollLeft = links[k].offsetLeft - 20;
+      } else if (!on) { links[k].className = ''; }
+    }
+    ticking = false;
+  }
+  window.addEventListener('scroll', function () { if (!ticking) { ticking = true; (window.requestAnimationFrame || setTimeout)(onScroll); } });
+  onScroll();
+})();
+</script>
+</body>
+</html>

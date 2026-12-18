@@ -1074,15 +1074,15 @@ const CATALOG = {
   crypto:      { label: 'Crypto',        sub: 'Buy and sell',        icon: 'fa-coins',               cls: 'ico-amb', tag: 'soon' },
   loan:        { label: 'Loan',          sub: 'Borrow instantly',    icon: 'fa-hand-holding-dollar', cls: 'ico-grn', tag: 'new' },
   sms:         { label: 'Bulk SMS',      sub: 'Send to many',        icon: 'fa-comment-dots',        cls: 'ico-red' },
-  engage:      { label: 'Engage',        sub: 'Boost your reach',    icon: 'fa-rocket',              cls: 'ico-pur', tag: 'new', href: ROUTES.engage },
+  engage:      { label: 'Engage',        sub: 'Boost your reach',    icon: 'fa-rocket',              cls: 'ico-pur', tag: 'soon', }, // href: ROUTES.engage },
   analytics:   { label: 'Analytics',     sub: 'Your activity',       icon: 'fa-chart-line',          cls: 'ico-sky', tag: 'new', href: ROUTES.analytics },
   more:        { label: 'More',          sub: 'All services',        icon: 'fa-ellipsis',            cls: 'ico-org', tag: 'new' },
-  fund:        { label: 'Fund Wallet',   sub: 'Add money',           icon: 'fa-wallet',              cls: 'ico-grn', tag: 'new' },
+  fund:        { label: 'Fund Wallet',   sub: 'Add money',           icon: 'fa-wallet',              cls: 'ico-grn', tag: 'hot' },
   transfer:    { label: 'Transfer',      sub: 'Send money',          icon: 'fa-paper-plane',         cls: 'ico-sky', tag: 'new' },
   notifications: { label: 'Notifications', sub: 'Alerts and news',   icon: 'fa-bell',                cls: 'ico-amb', tag: 'new' },
   settings:    { label: 'Settings',      sub: 'Profile and account', icon: 'fa-gear',                cls: 'ico-tel', tag: 'new', href: ROUTES.profile }
 };
-const GRID_ORDER = ['exam', 'epin', 'crypto', 'loan', 'sms', 'engage', 'analytics', 'more'];
+const GRID_ORDER = ['exam', 'epin', 'analytics', 'sms', 'loan', 'crypto', 'engage', 'more'];
 const PRIORITY = [
   { id: 'data', label: 'Data', icon: 'fa-wifi', cls: 'ico-sky', tag: 'hot' },
   { id: 'airtime', label: 'Airtime', icon: 'fa-phone', cls: 'ico-grn', tag: 'hot' },
@@ -1146,13 +1146,20 @@ function openTarget(t) {
 }
 
 /* ----- promo slider (admin slides, with a default referral slide) ----- */
-const DEFAULT_SLIDES = [{ id: 'ref', category: 'Refer & Earn', title: '🎁 Refer & Earn ' + naira0(REFERRAL_BONUS), desc: 'Share your referral code and earn when a friend buys data.', cta: 'Get my code', action: { href: ROUTES.referrals } }];
+
 const PROMO = { idx: 0, timer: null, paused: false, list: [], key: '' };
 function renderSlides() {
-  const list = (S.content.slides && S.content.slides.length) ? S.content.slides : DEFAULT_SLIDES;
+  const list = (S.content.slides && S.content.slides.length) ? S.content.slides : [];  
   const key = JSON.stringify(list);
   if (key === PROMO.key) return;
   PROMO.key = key; PROMO.list = list; PROMO.idx = 0;
+  const box = $('.promo-slider');
+if (!list.length) {
+  if (box) box.style.display = 'none';
+  $('#promoTrack').innerHTML = ''; $('#promoDots').innerHTML = '';
+  return;
+}
+if (box) box.style.display = '';
   $('#promoTrack').innerHTML = list.map((s, i) =>
     '<div class="promo-slide' + (s.image ? '' : ' no-img') + '" data-i="' + i + '">' + (s.image ? imgBox('fill cover', s.image) : '') +
     '<div class="promo-overlay">' + (s.category ? '<span class="promo-cat">' + esc(s.category) + '</span>' : '') +

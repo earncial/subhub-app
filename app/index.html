@@ -225,11 +225,11 @@ button { font-family: 'Sora', sans-serif; cursor: pointer; }
 .wd.on { width: 18px; border-radius: 3px; background: var(--pr); }
 
 .priority-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 13px; }
-.prio-item { background: var(--card); border: 1px solid var(--border); border-radius: var(--r); padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: .18s; }
+.prio-item { background: var(--card); border: 1.5px solid var(--border); border-radius: var(--r); padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: .18s; }
 .prio-item:hover { border-color: rgba(0,170,255,.4); transform: translateY(-1px); box-shadow: var(--shadow); }
 .prio-item:active { transform: scale(.96); }
-.prio-ico { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: .82rem; }
-.prio-item span { font-size: .62rem; font-weight: 700; color: var(--text); }
+.prio-ico { width: 45px; height: 45px; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: .90rem; }
+.prio-item span { font-size: .92rem; font-weight: 700; color: var(--text); }
 
 .promo-slider { margin-bottom: 16px; position: relative; }
 .promo-track-wrap { overflow: hidden; border-radius: var(--r-lg); }
@@ -237,7 +237,7 @@ button { font-family: 'Sora', sans-serif; cursor: pointer; }
 .promo-slide { min-width: 100%; flex-shrink: 0; position: relative; height: 140px; border-radius: var(--r-lg); overflow: hidden; background: linear-gradient(135deg, #003d7a, #00aaff); cursor: pointer; }
 .promo-slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .promo-slide.no-img .promo-overlay { background: linear-gradient(135deg, rgba(0,61,122,.85), rgba(0,170,255,.55)); }
-.promo-overlay { position: absolute; top:0;right:0;bottom:0;left:0; background: linear-gradient(180deg, rgba(7,13,26,.05), rgba(7,13,26,.78)); display: flex; flex-direction: column; justify-content: flex-end; padding: 14px; color: #fff; }
+.promo-overlay { position: absolute; top:0;right:0;bottom:0;left:0; background: linear-gradient(180deg, rgba(7,13,26,.05), rgba(7,13,26,.78)); display: flex; flex-direction: column; justify-content: flex-end; padding: 11px; color: #fff; }
 .promo-cat { display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,.2); backdrop-filter: blur(6px); padding: 3px 9px; border-radius: 12px; font-size: .58rem; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; margin-bottom: 6px; width: fit-content; }
 .promo-title { font-size: .92rem; font-weight: 800; line-height: 1.2; margin-bottom: 3px; letter-spacing: -.3px; }
 .promo-desc { font-size: .68rem; opacity: .9; line-height: 1.4; margin-bottom: 6px; }
@@ -247,7 +247,7 @@ button { font-family: 'Sora', sans-serif; cursor: pointer; }
 .pd-item.on { width: 18px; border-radius: 3px; background: var(--pr); }
 
 .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
-.sc { background: var(--card); border-radius: var(--r); padding: 11px 9px; border: 1px solid var(--border); position: relative; min-width: 0; }
+.sc { background: var(--card); border-radius: var(--r); padding: 15px 9px; border: 1px solid var(--border); position: relative; min-width: 0; }
 .sc-lbl { font-size: .58rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 4px; display: flex; align-items: center; gap: 3px; white-space: nowrap; }
 .sc-val { font-size: .92rem; font-weight: 800; letter-spacing: -.5px; overflow: hidden; text-overflow: ellipsis; }
 .sc-val.spend { color: var(--danger); } .sc-val.fund { color: var(--success); } .sc-val.blue { color: var(--pr); }
@@ -671,7 +671,7 @@ select.fi { appearance: none; background-image: url("data:image/svg+xml,%3Csvg x
 .loan-body { text-align: center; padding: 4px 2px 6px; }
 .loan-body .alert-msg { margin-bottom: 4px; }
 
-/* STYLE PASS: pill buttons, round inputs, TikTok-style dialogs */
+/* STYLE PASS: pill buttons, round inputs, dialogs */
 .btn-p, .btn-sec, .btn-cancel, .btn-confirm, .save-confirm, .save-cancel, .dc-buy, .qa-btn, .view-all, .view-all-contacts-btn, .ra-done, .ra-dl, .ra-sh, .rec-acts button, .export-btn, .sec-a, .pt, .plan-tabs, .ref-copy-btn { border-radius: 999px; }
 .ref-input-wrap { border-radius: 999px; padding-left: 6px; }
 .btn-p { padding: 15px; font-size: .92rem; box-shadow: 0 8px 20px rgba(0,170,255,.22); }
@@ -734,7 +734,7 @@ i.fas, i.far { width: 1.08em; height: 1.08em; vertical-align: -.15em; }
 .pt { flex: 0 0 auto; padding: 7px 16px; }
 .modal-ttl i { font-size: 1.2rem; }
 .va-name-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.va-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; font-size: .7rem; font-weight: 800; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.3); white-space: nowrap; flex-shrink: 0; }
+.va-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: .7rem; font-weight: 800; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.3); white-space: nowrap; flex-shrink: 0; }
 .va-chip::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgba(74,222,128,.25); }
 .va-chip.off::before { background: #fbbf24; box-shadow: 0 0 0 3px rgba(251,191,36,.25); }
 .greet-s { display: block; margin-top: 2px; }
@@ -881,6 +881,66 @@ i.fas, i.far { width: 1.08em; height: 1.08em; vertical-align: -.15em; }
 #receiptModal .rec-acts button { flex: 1; }
 .ra-view { background: linear-gradient(135deg, var(--pr), var(--pr-d)); color: #fff; border: none; }
 .ra-done { background: var(--bg); color: var(--text); border: 1.5px solid var(--border); }
+
+/* ===== BUY DATA: plan sizes, full-width tabs, Buy glow, list/grid (radius untouched) ===== */
+.dm-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.dm-row .flbl{margin-bottom:0}
+.view-toggle{display:inline-flex;gap:2px;background:var(--bg);border-radius:999px;padding:3px}
+.view-toggle button{width:30px;height:26px;border:none;background:none;color:var(--muted);border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:.8rem;transition:.18s}
+.view-toggle button.on{background:var(--card);color:var(--pr);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+
+/* Tabs: 1 or 2 tabs fill the full width equally; 3+ tabs keep scrolling */
+#planTabs{gap:6px}
+#planTabs .pt{font-size:.8rem;font-weight:700;padding:5px 16px;line-height:1.3}
+#planTabs .pt:first-child:nth-last-child(-n+2),
+#planTabs .pt:first-child:nth-last-child(-n+2) ~ .pt{flex:1 1 0}
+
+/* Plan cards: sizes taken from the reference screen */
+#plansWrap{gap:6px;max-height:300px}
+#plansWrap .dc{padding:0 13px;min-height:63px;gap:11px}
+#plansWrap .dc-ico{width:36px;height:36px;font-size:18px}
+#plansWrap .dc-name{font-size:.88rem;font-weight:800}
+#plansWrap .dc-validity{font-size:.7rem;margin-top:3px}
+#plansWrap .dc-price{font-size:1.02rem;font-weight:800}
+
+/* Buy button: always-on rotating glow ring (brand colours) */
+#plansWrap .dc-buy{--bb:var(--pr);position:relative;isolation:isolate;overflow:hidden;background:transparent;color:#fff;min-width:46px;height:26px;padding:0 12px;font-size:.76rem;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 0 10px rgba(0,170,255,.35)}
+#plansWrap .dc-buy:hover{background:transparent;--bb:var(--pr-d)}
+#plansWrap .dc-buy::before{content:'';position:absolute;z-index:-1;top:50%;left:50%;width:220%;aspect-ratio:1/1;transform:translate(-50%,-50%) rotate(0deg);background:conic-gradient(from 0deg,var(--pr-dd) 0deg,var(--pr-dd) 150deg,#7fdcff 250deg,#ffffff 300deg,var(--pr) 340deg,var(--pr-dd) 360deg);animation:buyRing 1.6s linear infinite}
+#plansWrap .dc-buy::after{content:'';position:absolute;z-index:-1;top:2px;right:2px;bottom:2px;left:2px;border-radius:inherit;background:var(--bb)}
+@keyframes buyRing{to{transform:translate(-50%,-50%) rotate(360deg)}}
+#plansWrap .dc-buy:disabled{background:transparent;--bb:var(--border2);box-shadow:none}
+#plansWrap .dc-buy:disabled::before{animation:none;display:none}
+/* Working state: add class "loading" to the button */
+#plansWrap .dc-buy.loading{color:transparent;pointer-events:none}
+#plansWrap .dc-buy.loading::after{content:'\2022\2022\2022';color:#fff;display:flex;align-items:center;justify-content:center;letter-spacing:2px;font-size:13px;animation:buyDots 1s ease-in-out infinite}
+@keyframes buyDots{0%,100%{opacity:.35}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#plansWrap .dc-buy::before{animation:none}}
+
+/* Grid view: 2 columns, everything centred: name, validity, price, then full-width Buy */
+#planSection.view-grid #plansWrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}
+#planSection.view-grid #plansWrap .dc{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:14px 12px;min-height:0}
+#planSection.view-grid #plansWrap .dc-ico{display:none}
+#planSection.view-grid #plansWrap .dc-info{order:1;width:100%}
+#planSection.view-grid #plansWrap .dc-name{justify-content:center;font-size:1.05rem}
+#planSection.view-grid #plansWrap .dc-validity{justify-content:center}
+#planSection.view-grid #plansWrap .dc-price{order:2;font-size:1rem;margin-top:2px}
+#planSection.view-grid #plansWrap .dc-buy{order:3;width:100%;height:30px;margin-top:4px}
+
+/* ===== Glow ring on more buttons (Continue in Cable / Exam / Epin, Fund Wallet, Saved numbers) ===== */
+.glow-btn,.wc-btn-fund{--g1:var(--pr-dd);--g2:#7fdcff;--g3:#ffffff;position:relative;isolation:isolate;overflow:hidden}
+.glow-btn::before,.wc-btn-fund::before{content:'';position:absolute;z-index:-1;top:50%;left:50%;width:220%;aspect-ratio:1/1;transform:translate(-50%,-50%) rotate(0deg);background:conic-gradient(from 0deg,var(--g1) 0deg,var(--g1) 150deg,var(--g2) 250deg,var(--g3) 300deg,var(--pr) 340deg,var(--g1) 360deg);animation:buyRing 1.8s linear infinite}
+.glow-btn::after,.wc-btn-fund::after{content:'';position:absolute;z-index:-1;top:2px;right:2px;bottom:2px;left:2px;border-radius:inherit;background:inherit}
+.wc-btn-fund{border-color:transparent}
+.wc-btn-fund::after{background:#2f96cf}
+.view-all-contacts-btn.glow-btn{--g1:rgba(0,170,255,.3);--g3:var(--pr);border-color:transparent}
+.view-all-contacts-btn.glow-btn::after{background:var(--card)}
+.view-all-contacts-btn.glow-btn:hover{background:transparent;color:var(--pr)}
+@media (prefers-reduced-motion:reduce){.glow-btn::before,.wc-btn-fund::before{animation:none}}
+
+/* Phone number box: sits flush at the bottom of the sheet, plans never show underneath it */
+#dataModal .modal{padding-bottom:0}
+#dataModal .modal #planSection>.fg{bottom:0;padding:10px 0 28px}
 </style>
 </head>
 <body>
@@ -974,7 +1034,7 @@ i.fas, i.far { width: 1.08em; height: 1.08em; vertical-align: -.15em; }
     </div>
     <div class="rn-search"><i class="fas fa-search"></i><input type="text" id="rnSearch" placeholder="Search by name or number..."/></div>
     <div class="rn-scroll" id="rnScroll"></div>
-    <button class="view-all-contacts-btn" id="viewAllContactsBtn"><i class="fas fa-address-book"></i>Access My Contacts</button>
+    <button class="view-all-contacts-btn glow-btn" id="viewAllContactsBtn"><i class="fas fa-address-book"></i>Access My Contacts</button>
   </div>
 
   <div class="sec-hd">
@@ -1069,7 +1129,7 @@ i.fas, i.far { width: 1.08em; height: 1.08em; vertical-align: -.15em; }
     <div class="confirm-details" id="confDetails"></div>
     <div class="confirm-warn">
       <i class="fas fa-triangle-exclamation"></i>
-      <span>Please verify all details before proceeding. Transactions cannot be reversed once confirmed.</span>
+      <span>Please verify all details before proceeding. Transactions cannot be reversed once confirmed (success).</span>
     </div>
     <div class="confirm-btns">
       <button class="btn-cancel" data-close="confirmModal">Cancel</button>
@@ -1086,7 +1146,13 @@ i.fas, i.far { width: 1.08em; height: 1.08em; vertical-align: -.15em; }
       <button class="m-close" data-close="dataModal"><i class="fas fa-times"></i></button>
     </div>
     <div class="svc-notice" data-notice="data"></div>
-    <label class="flbl">Select Network</label>
+    <div class="dm-row">
+      <label class="flbl">Select Network</label>
+      <div class="view-toggle" id="viewToggle" role="group" aria-label="Plan view">
+        <button type="button" data-view="list" class="on" aria-label="List view" aria-pressed="true"><i class="fas fa-list-ul"></i></button>
+        <button type="button" data-view="grid" aria-label="Grid view" aria-pressed="false"><i class="fas fa-th-large"></i></button>
+      </div>
+    </div>
     <div class="nets" id="dnChips"></div>
     <div id="planSection" style="display:none">
       <div class="plan-tabs" id="planTabs"></div>
@@ -1217,7 +1283,7 @@ i.fas, i.far { width: 1.08em; height: 1.08em; vertical-align: -.15em; }
     <div class="svc-notice" data-notice="exam"></div>
     <label class="flbl">Exam Type</label>
     <div class="plans-wrap" id="examCards" style="max-height:none;margin-bottom:13px"></div>
-    <div class="fg"><label class="flbl">Quantity <small>(max 20)</small></label><input type="number" class="fi" id="examQty" value="1" min="1" max="20"/></div>
+    <div class="fg"><label class="flbl">Quantity <small>(max 20 per order)</small></label><input type="number" class="fi" id="examQty" value="1" min="1" max="20"/></div>
     <div class="price-box"><span class="pbox-lbl"><i class="fas fa-tag"></i>Total</span><span class="pbox-val" id="examTotal">&#8358;0</span></div>
     <button class="btn-p" id="examSubmit"><i class="fas fa-arrow-right"></i><span>Continue</span></button>
   </div>
@@ -1235,9 +1301,9 @@ i.fas, i.far { width: 1.08em; height: 1.08em; vertical-align: -.15em; }
     <div class="nets" id="rcChips"></div>
     <label class="flbl">Select Amount</label>
     <div class="denom-grid" id="rcDenomGrid"></div>
-    <div class="fg"><label class="flbl">Quantity <small>(max 35)</small></label><input type="number" class="fi" id="rcQty" value="1" min="1" max="10"/></div>
+    <div class="fg"><label class="flbl">Quantity <small>(max 35 per order)</small></label><input type="number" class="fi" id="rcQty" value="1" min="1" max="10"/></div>
     <div class="price-box"><span class="pbox-lbl"><i class="fas fa-tag"></i>Total</span><span class="pbox-val" id="rcTotal">&#8358;100</span></div>
-    <button class="btn-p" id="rcSubmit"><i class="fas fa-arrow-right"></i><span>Continue</span></button>
+    <button class="btn-p glow-btn" id="rcSubmit"><i class="fas fa-arrow-right"></i><span>Continue</span></button>
   </div>
 </div>
 
@@ -1287,7 +1353,7 @@ i.fas, i.far { width: 1.08em; height: 1.08em; vertical-align: -.15em; }
     <button class="btn-sec" id="fundMoreOptionsBtn" style="margin-top:14px"><i class="fas fa-arrow-right"></i>Want different fund options? Tap here</button>
     <div style="background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.2);border-radius:9px;padding:10px 12px;margin-top:12px;display:flex;align-items:center;gap:8px">
       <i class="fas fa-triangle-exclamation" style="color:var(--warning);font-size:.82rem;flex-shrink:0"></i>
-      <span style="font-size:.7rem;color:var(--muted);line-height:1.4">Transfer any amount you want. Minimum 100 Naira.</span>
+      <span style="font-size:.7rem;color:var(--muted);line-height:1.4">Transfer any amount you want, wallet funding instantly. Minimum ₦100.</span>
     </div>
   </div>
 </div>
@@ -1484,7 +1550,28 @@ i.fas, i.far { width: 1.08em; height: 1.08em; vertical-align: -.15em; }
 
 <div class="toast-container" id="toastContainer"></div>
 
-<script src="/assets/js/logout.js" defer></script>
+<script>
+/* Buy Data: list/grid view toggle (remembers the choice) */
+(function(){
+  var KEY='subhub_plan_view', sec=document.getElementById('planSection'), tg=document.getElementById('viewToggle');
+  if(!sec||!tg) return;
+  function get(){ try{ return localStorage.getItem(KEY)==='grid'?'grid':'list'; }catch(e){ return 'list'; } }
+  function apply(v){
+    sec.classList.toggle('view-grid', v==='grid');
+    var bs=tg.querySelectorAll('button');
+    for(var i=0;i<bs.length;i++){ var on=bs[i].getAttribute('data-view')===v; bs[i].classList.toggle('on',on); bs[i].setAttribute('aria-pressed',on?'true':'false'); }
+  }
+  tg.addEventListener('click',function(e){
+    var b=e.target.closest('button[data-view]'); if(!b) return;
+    var v=b.getAttribute('data-view'); apply(v);
+    try{ localStorage.setItem(KEY,v); }catch(err){}
+  });
+  apply(get());
+})();
+</script>
 <script src="/assets/js/app.js" defer></script>
+<script src="/assets/js/logout.js" defer></script>
+<script src="/assets/js/support-widget.js" data-position="right"></script>
+ 
 </body>
 </html>

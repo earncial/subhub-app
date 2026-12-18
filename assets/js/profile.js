@@ -53,7 +53,7 @@ const API_BASE = 'https://api.subhub.ng/api';
 const TOKEN_KEY = 'sh_access_token';
 const REFRESH_KEY = 'sh_refresh_token';
 const DEVICE_KEY = 'sh_device_id';     // the key app.js saves the install id under. It is sent as X-Device-Id so "This device" is marked
-const LOGIN_URL = '/';
+const LOGIN_URL = '/index.html';
 const DASH_URL = '/app/index.html';
 const URLS = { root:'/', help:'/app/help.html', blog:'https://blog.subhub.ng', privacy:'/privacy', terms:'/terms', logo:'/logo.png' };
 const EP = {
@@ -610,7 +610,7 @@ function renderAccount(){
     row({ act:'email', tint:'t-green', icon:'mail', title:'Email', sub:esc(u.email), end:u.isVerified ? '<span class="chip ok">Verified</span>' : '<span class="chip warn">Verify</span>' }) +
     row({ act:'phone', tint:'t-amber', icon:'phone', title:'Phone number', sub:esc(u.phone), end:ico('lock') }) +
     row({ act:'tier', tint:'t-pink', icon:'crown', title:'Account type', sub:'Your prices follow your account type', end:'<span class="chip tier-' + u.accountType + '">' + TIER[u.accountType] + '</span>' }) +
-    row({ act:'noop', tint:'t-gray', icon:'clock', title:'Member since', sub:new Date(u.createdAt).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' }), end:'' });
+    row({ act:'noop', tint:'t-gray', icon:'clock', title:'Joined since', sub:new Date(u.createdAt).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' }), end:'' });
   renderVerify(); renderMenu();
 }
 function vboxHtml(){
@@ -732,7 +732,7 @@ function renderHelp(){
 
 /* ---------- "Also from SubHub" carousel ---------- */
 /* To use a real logo, add  logo:'/img/studio.png'  to a card below. */
-const PROMOS = [
+/*const PROMOS = [
   { cls:'p-studio', icon:'store', tag:'SubHub Studio', title:'Start your own VTU business',
     text:'Want to start a VTU data selling business without building your own website or app? SubHub Studio is for you. Get a white-label website with your full brand, and start today on a free plan.',
     btn:'Start for free', url:'https://studio.subhub.ng' },
@@ -763,11 +763,11 @@ function renderPromo(){
   clearInterval(promoTimer);
   promoTimer = setInterval(() => { if (cur !== 'main' || document.hidden || promoPaused || !promoVisible) return; go((idx() + 1) % PROMOS.length); }, 6000);
   mark();
-}
+}*/
 
 function renderAll(first){
   renderHero(first); renderAccount(); renderSecurity(); renderSessions();
-  renderPerm(); renderNotifs(); renderDevices(); renderPrefs(); renderHelp(); renderPromo();
+  renderPerm(); renderNotifs(); renderDevices(); renderPrefs(); renderHelp(); //renderPromo();
   fillIcons($('app'));
 }
 
