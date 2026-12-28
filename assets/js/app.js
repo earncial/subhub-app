@@ -105,7 +105,7 @@ const VA_PROVIDERS = [
     aliases: ['paymentpoint', 'payment-point', 'pp'],
     banks: [
       { id: 'palmpay', bank: 'PalmPay', match: 'palmpay', color: '#7c3aed', fee: '1.5%',
-        requiresId: true, idTypes: ['BVN', 'NIN'], active: true,
+        requiresId: true, idTypes: ['BVN', 'NIN'], active: false,
         benefits: ['Your own account number to fund your wallet', 'Funds reach your wallet automatically', 'Required by the bank to keep your account safe'] }
     ] },
   { id: 'xixapay', name: 'Xixapay', active: true,
