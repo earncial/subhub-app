@@ -45,7 +45,7 @@ const ROUTES = {
   deposit: '/app/deposit.html',
   engage: '/app/engage.html',
   analytics: '/app/analytics.html',
-  loanInfo: 'https://subhub.ng/loan.html'
+  loanInfo: 'https://subhub.ng/'
 };
 
 const EP = {
@@ -1041,10 +1041,10 @@ function renderFundCards() {
 function openDepositOptions() {
   const rows = [
     { id: 'va', ico: 'ico-sky', icon: 'fa-building-columns', name: 'Virtual Account', desc: 'Transfer to your dedicated account', soon: false },
-    { id: 'ussd', ico: 'ico-pur', icon: 'fa-phone', name: 'USSD', desc: 'Dial a short code to fund', soon: true },
-    { id: 'card', ico: 'ico-grn', icon: 'fa-credit-card', name: 'Debit Card', desc: 'Pay with your card', soon: true },
-    { id: 'bank', ico: 'ico-amb', icon: 'fa-arrow-right-arrow-left', name: 'Pay with Bank', desc: 'Instant bank payment', soon: true },
-    { id: 'qr', ico: 'ico-org', icon: 'fa-qrcode', name: 'QR Pay', desc: 'Scan to pay', soon: true }
+   // { id: 'ussd', ico: 'ico-pur', icon: 'fa-phone', name: 'USSD', desc: 'Dial a short code to fund', soon: true },
+   // { id: 'card', ico: 'ico-grn', icon: 'fa-credit-card', name: 'Debit Card', desc: 'Pay with your card', soon: true },
+   // { id: 'bank', ico: 'ico-amb', icon: 'fa-arrow-right-arrow-left', name: 'Pay with Bank', desc: 'Instant bank payment', soon: true },
+    //{ id: 'qr', ico: 'ico-org', icon: 'fa-qrcode', name: 'QR Pay', desc: 'Scan to pay', soon: true }
   ];
   $('#depositOptionsBody').innerHTML = rows.map(r =>
     '<div class="deposit-option" data-dep="' + r.id + '"><div class="deposit-option-ico ' + r.ico + '"><i class="fas ' + r.icon + '"></i></div>' +
