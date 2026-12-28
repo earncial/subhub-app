@@ -35,8 +35,8 @@
       number: '+2347040495661',
       message: 'Hey SubHub, I have saved your number, please save mine so I can view your WhatsApp status updates.'
     },
-    displayNumber: '0704 049 5661',
-    faqUrl: '/faq',
+    displayNumber: '07040495661',
+    faqUrl: 'https://subhub.ng/faq',
     social: {
       whatsappChannel: 'https://whatsapp.com/channel/0029Vb841DxBfxoFoPsjBA0s',
       facebook: 'https://www.facebook.com/subhubng',

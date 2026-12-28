@@ -24,7 +24,7 @@
 'use strict';
 
 /* ---- settings (change here only) ---- */
-const LOGIN_URL   = '/';          // index.html = login page
+const LOGIN_URL   = '/index.html';          // index.html = login page
 const MAX_WAIT_MS = 1500;         // never keep the user waiting longer than this
 const FALLBACK_API = 'https://api.subhub.ng/api';
 const ACCESS_KEYS  = ['sh_access_token', 'accessToken'];     // first one that has a value is used

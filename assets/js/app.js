@@ -100,7 +100,7 @@ const EP = {
      body         optional extra fixed fields merged into the request body
 ---------------------------------------------------------------------------- */
 const VA_PROVIDERS = [
-  { id: 'paymentpoint', name: 'PaymentPoint', active: true,
+  { id: 'paymentpoint', name: 'PaymentPoint', active: false,
     endpoint: '/wallet/virtual-account/paymentpoint',
     aliases: ['paymentpoint', 'payment-point', 'pp'],
     banks: [

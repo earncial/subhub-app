@@ -28,7 +28,7 @@
   const TOKEN_KEY = 'sh_access_token';
   const REFRESH_KEY = 'sh_refresh_token';
   const DEVICE_KEY = 'sh_device_id';
-  const LOGIN_URL = '/';
+  const LOGIN_URL = '/index.html';
   const DASH_URL = '/app/index.html';
   const EP = {
     refresh: '/auth/refresh-token',
