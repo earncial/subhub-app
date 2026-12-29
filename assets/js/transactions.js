@@ -20,7 +20,7 @@ var TOKEN_KEY = 'sh_access_token', REFRESH_KEY = 'sh_refresh_token', DEVICE_KEY 
 var LOGIN_URL = '/', DASH_URL = '/app/index.html', REPORT_URL = '/app/report.html';
 var LOGO_URL = '/logo.png', LOGO_VER = '1';             // change LOGO_VER when you replace a logo file, so phones reload it
 var NETLOGO = { mtn:'/assets/images/mtn.png', airtel:'/assets/images/airtel.png', glo:'/assets/images/glo.png', '9mobile':'/assets/images/9mobile.png' };
-var CABLELOGO = { dstv:'/assets/images/cable/dstv.png', gotv:'/assets/images/cable/gotv.png', startimes:'/assets/images/cable/startimes.png' };
+var CABLELOGO = { dstv:'/assets/images/cables/dstv.png', gotv:'/assets/images/cables/gotv.png', startimes:'/assets/images/cables/startimes.png' };
 var EP = { refresh:'/auth/refresh-token', list:'/transactions', one:function (ref) { return '/transactions/' + encodeURIComponent(ref); } };
 var LIMIT = 50, MAX_PAGES = 40, CONCURRENCY = 3, CHUNK = 30, CACHE_MAX = 500, PDF_MAX = 300;
 var POLL_MS = 15000, POLL_MAX = 24;
@@ -33,6 +33,8 @@ function buyAgainUrl(D) {
   return DASH_URL + '?buy=' + encodeURIComponent(D.type) +
     (D.product.network ? '&network=' + encodeURIComponent(D.product.network) : '') +
     (D.benef && D.benef.value ? '&to=' + encodeURIComponent(D.benef.value) : '') +
+    (D.type === 'airtime' ? '&amount=' + encodeURIComponent(D.amount) : '') +
+    (D.product.planType ? '&planType=' + encodeURIComponent(D.product.planType) : '') +
     (D.product.name ? '&plan=' + encodeURIComponent(D.product.name) : '');
 }
 
